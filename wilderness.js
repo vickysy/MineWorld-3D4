@@ -349,8 +349,10 @@ function updateWilderness(delta){
     }
     // Cave residents stay below ground in daylight, unlike surface night spawns.
     if(!thermalAuthority()||zombies.length>=12)return;
+    const villageZones=naturalVillageZones(px,pz);
     for(let i=0;i<16;i++){
         const x=px+Math.floor(Math.random()*32)-16,z=pz+Math.floor(Math.random()*32)-16,h=getSurfaceHeight(x,z);
+        if(insideVillageSpawnZone(x,z,villageZones))continue;
         const region=biomeColumn(x,z).cliff;if(!region)continue;
         const floors=wildernessVersion>=5?naturalCaveColumn(x,z,h):[[region.floor,Math.min(h-2,region.floor+5)]];
         for(const [low,high] of floors)for(let y=low;y<=Math.min(high-1,h-3);y++)if(wildernessCave(x,y,z,h)&&getBlock(x,y,z)===0&&getBlock(x,y+1,z)===0&&isSolid(x,y-1,z)){

@@ -110,7 +110,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
             return 'PASS: integrated zombie movement/melee/cooldown, walls, Creative/Peaceful and original companion eggs.';
         }));
         console.log(await page.evaluate(()=>{
-            for(const [random,size] of [[0,3],[.5,4],[.999,5]]){
+            for(const [random,size] of [[0,6],[.5,7],[.999,8]]){
                 resetEncounters();gameMode='creative';dayTime=Math.PI*1.5;
                 ok(fixedEncounterRandom(random,()=>startVillageRaid({x:0,y:79,z:0,farm:false})),'Start Creative night raid');
                 ok(adventureMobs.length===size,'Party size '+size);
@@ -124,15 +124,15 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
                 ok(adventureMobs.every(a=>adventureMobs.every(b=>a===b||a.mesh.position.distanceTo(b.mesh.position)>.6)),'Travel formation does not collapse into one position');
                 ok(!startVillageRaid({x:0,y:79,z:0,farm:false}),'Only one visit per village each night');
             }
-            resetEncounters();gameMode='creative';dayTime=Math.PI*1.5;setGenBlock(-22,80,0,3);setGenBlock(-22,81,0,3);
-            ok(fixedEncounterRandom(.5,()=>startVillageRaid({x:0,y:79,z:0,farm:false})),'Blocked leader spawn still permits a safe three-member party');
-            ok(adventureMobs.length===3&&adventureMobs[0].partyOffset.every(v=>v===0),'First safe member leads to shared destination even when original leader slot is blocked');
+            resetEncounters();gameMode='creative';dayTime=Math.PI*1.5;setGenBlock(-34,80,0,3);setGenBlock(-34,81,0,3);
+            ok(fixedEncounterRandom(.5,()=>startVillageRaid({x:0,y:79,z:0,farm:false})),'Blocked leader spawn relocates the entire party');
+            ok(adventureMobs.length===7&&adventureMobs[0].partyOffset.every(v=>v===0),'All seven members spawn safely with an intact formation');
             const originalHeight=getSurfaceHeight;getSurfaceHeight=(x,z)=>79+Math.round(z)*4;
             const beforeCliff=adventureMobs.length,cliffParty=fixedEncounterRandom(.5,()=>spawnPillagerParty([0,80,0]));getSurfaceHeight=originalHeight;
             ok(!cliffParty&&adventureMobs.length===beforeCliff,'Disjoint cliff elevations cannot create a scattered partial party');
             resetEncounters();gameMode='creative';dayTime=Math.PI*1.5;setGenBlock(6,80,-10,WHEAT_RIPE);setGenBlock(7,80,-10,WHEAT_RIPE);
             ok(fixedEncounterRandom(0,()=>startVillageRaid({x:0,y:79,z:0,farm:true})),'Start field raid');
-            stepEncounters(55,updateAdventureMobs,30);
+            stepEncounters(230,updateAdventureMobs,30);
             ok(!adventureMobs.length&&droppedItems.some(m=>m.itemType===WHEAT&&m.count===2),'Party reaches crop, takes limited loot, returns together and leaves recovered loot');
             ok(getBlock(7,80,-10)===WHEAT_RIPE,'Party does not strip additional crops');
             ok(!startVillageRaid({x:0,y:79,z:0,farm:true}),'Departed party cannot repeat visit that night');
@@ -140,19 +140,19 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
             dayTime=Math.PI*1.5;gameDifficulty='peaceful';ok(!startVillageRaid({x:0,y:79,z:0,farm:true}),'No Peaceful raid');
             gameDifficulty='normal';ok(startVillageRaid({x:0,y:79,z:0,farm:true}),'Next night can visit again');
             resetEncounters();gameMode='creative';
-            fixedEncounterRandom(.5,()=>spawnPillagerParty([0,80,0]));
-            fixedEncounterRandom(.5,()=>spawnPillagerParty([-25,80,-20]));
-            ok(adventureMobs.length===8&&!spawnPillagerParty([30,80,30]),'Natural global cap is eight, never partial solitary spawns');
+            fixedEncounterRandom(.999,()=>spawnPillagerParty([0,80,0]));
+            fixedEncounterRandom(.999,()=>spawnPillagerParty([-25,80,-20]));
+            ok(adventureMobs.length===16&&!spawnPillagerParty([30,80,30]),'Natural global cap is sixteen, never partial solitary spawns');
             clearAdventureMobs();
             for(let i=0;i<18;i++)spawnAdventureMob(PILLAGER_EGG,-30+(i%6)*3,80,-25+Math.floor(i/6)*3);
-            ok(adventureMobs.length===18&&!spawnPillagerParty([0,80,0])&&adventureMobs.length===18,'Egg mobs count toward total cap; fewer than three free slots cannot spawn a party');
+            ok(adventureMobs.length===18&&!spawnPillagerParty([0,80,0])&&adventureMobs.length===18,'Egg mobs count toward total cap; fewer than six free slots cannot spawn a party');
             resetEncounters();selectedTerrain='desert';camera.position.set(0,81.1,0);adventureSpawnTime=19;
             updateAdventureMobs(.9);ok(!adventureMobs.length,'Desert spawning waits for interval');
             fixedEncounterRandom(.5,()=>updateAdventureMobs(.11));
-            ok(adventureMobs.length===4&&adventureMobs.every(m=>m.party&&!m.raid&&!m.eggId),'Ordinary desert encounter is a coherent party');
+            ok(adventureMobs.length===7&&adventureMobs.every(m=>m.party&&!m.raid&&!m.eggId),'Ordinary desert encounter is a coherent party');
             const destination=adventureMobs[0].party.destination.slice();camera.position.set(150,81.1,150);updateAdventureMobs(.01);
             ok(adventureMobs[0].party.destination.join(',')===destination.join(',')&&adventureMobs.every(m=>!m.encounterTarget),'Party route does not globally track distant player');
-            return 'PASS: 3/4/5 same-side parties, formation travel, crops/retreat, bounded counts, timed desert spawning and Creative raids.';
+            return 'PASS: 6/7/8 complete exterior parties, formation travel, crops/retreat, bounded counts, timed desert spawning and Creative raids.';
         }));
         console.log(await page.evaluate(()=>{
             for(const fps of [30,60,120])for(const [distance,y] of [[2,80],[8,80],[17,83]]){
@@ -186,7 +186,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
         await page.evaluate(()=>{
             resetEncounters();gameMode='creative';dayTime=Math.PI*1.5;
             fixedEncounterRandom(.5,()=>startVillageRaid({x:0,y:79,z:0,farm:false}));
-            for(let x=-2;x<=1;x++)for(let z=-1;z<=1;z++)buildChunkMesh(x,z);
+            const first=adventureMobs[0].mesh.position,cx=Math.floor(first.x/16),cz=Math.floor(first.z/16);
+            for(let x=cx-2;x<=cx+2;x++)for(let z=cz-2;z<=cz+2;z++)buildChunkMesh(x,z);
             window.encounterView=()=>{
                 const center=adventureMobs.reduce((p,m)=>p.add(m.mesh.position),new THREE.Vector3()).multiplyScalar(1/adventureMobs.length);
                 camera.position.copy(center).add(new THREE.Vector3(6,5,11));camera.lookAt(center.clone().add(new THREE.Vector3(0,.6,0)));camera.updateMatrixWorld(true);

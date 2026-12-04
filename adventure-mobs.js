@@ -1,6 +1,6 @@
 const adventureMobs=[];
 const villageRaidVisits=new Set();
-const PILLAGER_PARTY_MIN=3,PILLAGER_PARTY_MAX=5,NATURAL_ADVENTURE_LIMIT=8;
+const PILLAGER_PARTY_MIN=6,PILLAGER_PARTY_MAX=8,NATURAL_ADVENTURE_LIMIT=16;
 let nextPillagerPartyId=1;
 let ridingHorse=null,horseReturnPosition=null,adventureSpawnTime=0;
 const adventurePlayerLast=new THREE.Vector3();
@@ -165,13 +165,9 @@ function firePillagerArrow(mob,target=mob.encounterTarget){
     while(flyingArrows.length>48){disposeModModel(flyingArrows.shift().mesh);}return true;
 }
 function nearbyPillagerVillage(){
-    if(selectedTerrain==='random'&&wildernessVersion>=4){
-        const home=villageRegion(camera.position.x,camera.position.z);
-        if(home&&Math.hypot(home.x-camera.position.x,home.z-camera.position.z)<70&&villagers.some(v=>v.villageRoute&&!v.dying))return {...home,farm:true};
-    }
-    const resident=villagers.find(v=>!v.eggId&&!v.dying&&!v.merchantId&&v.mesh.position.distanceTo(camera.position)<55);
-    if(!resident)return null;
-    return resident.raidHome||(resident.raidHome={x:Math.round(resident.mesh.position.x),y:Math.round(resident.mesh.position.y-1),z:Math.round(resident.mesh.position.z),farm:false});
+    return naturalVillageZones(camera.position.x,camera.position.z)
+        .filter(h=>Math.hypot(h.x-camera.position.x,h.z-camera.position.z)<villageSpawnRadius(h)+16)
+        .sort((a,b)=>Math.hypot(a.x-camera.position.x,a.z-camera.position.z)-Math.hypot(b.x-camera.position.x,b.z-camera.position.z))[0]||null;
 }
 function villageRaidCrop(home){
     if(!home.farm)return null;
@@ -185,28 +181,35 @@ function villageRaidCrop(home){
 function spawnPillagerParty(destination,{home=null,radius=22}={}){
     const room=Math.min(NATURAL_ADVENTURE_LIMIT-adventureMobs.filter(m=>!m.eggId).length,20-adventureMobs.length);
     if(room<PILLAGER_PARTY_MIN||gameDifficulty==='peaceful'||currentDimension!=='overworld'||!thermalAuthority())return null;
-    const size=Math.min(room,PILLAGER_PARTY_MIN+Math.floor(Math.random()*(PILLAGER_PARTY_MAX-PILLAGER_PARTY_MIN+1)));
-    const startAngle=Math.random()*Math.PI*2,formation=[[0,0],[-1.8,1.8],[1.8,1.8],[-.9,3.6],[.9,3.6]];
+    const size=PILLAGER_PARTY_MIN+Math.floor(Math.random()*(PILLAGER_PARTY_MAX-PILLAGER_PARTY_MIN+1));
+    if(room<size)return null;
+    const startAngle=Math.random()*Math.PI*2,formation=[[0,0],[-2,2],[2,2],[0,4],[-2,4],[2,4],[-1,6],[1,6]];
     const occupied=[...zombies,...creepers,...villagers,...animals,...endermen,...adventureMobs].filter(m=>!m.dying);
-    for(let attempt=0;attempt<8;attempt++){
+    const zones=naturalVillageZones(destination[0],destination[2],home);
+    radius=Math.max(radius,home?villageSpawnRadius(home)+10:0);
+    for(let attempt=0;attempt<24;attempt++){
         const angle=startAngle+attempt*Math.PI/4,rx=Math.cos(angle),rz=Math.sin(angle),sx=-rz,sz=rx;
-        const anchor=[destination[0]+rx*radius,destination[1],destination[2]+rz*radius],positions=[],offsets=[];
+        const distance=radius+Math.floor(attempt/8)*8;
+        const anchor=[(home?.x??destination[0])+rx*distance,destination[1],(home?.z??destination[2])+rz*distance],positions=[],offsets=[];
         for(const [side,back] of formation.slice(0,size)){
-            const offset=[sx*side+rx*back,sz*side+rz*back],x=Math.round(anchor[0]+offset[0]),z=Math.round(anchor[2]+offset[1]),y=getSurfaceHeight(x,z)+1;
-            const floor=getBlock(x,y-1,z),p=new THREE.Vector3(x,y,z);
-            if(!isSolid(x,y-1,z)||isWaterType(floor)||floor===LAVA_ID||mobBodyBlocked(p,1.98,.42))continue;
-            if(positions.length&&Math.abs(y-positions[0][1])>2)continue;
-            if(p.distanceTo(camera.position)<2||occupied.some(m=>m.mesh.position.distanceToSquared(p)<2.25)||positions.some(v=>p.distanceToSquared(new THREE.Vector3(...v))<2.25))continue;
-            positions.push([x,y,z]);offsets.push(offset);
+            const offset=[sx*side+rx*back,sz*side+rz*back];
+            const p=naturalMobSpawnPoint(anchor[0]+offset[0],anchor[2]+offset[1],1.98,.42,zones,occupied);
+            if(!p||positions.length&&Math.abs(p.y-positions[0][1])>2)break;
+            if(positions.some(v=>p.distanceToSquared(new THREE.Vector3(...v))<2.25))break;
+            positions.push(p.toArray());offsets.push(offset);
         }
-        if(positions.length<PILLAGER_PARTY_MIN)continue;
-        const party={id:nextPillagerPartyId++,destination:home?(villageRaidCrop(home)||destination.slice()):destination.slice(),home:home?{...home}:null,time:home?75:100,leaving:false,members:[]};
+        // A blocked slot rejects the whole site, never reducing a raid to a few stragglers.
+        if(positions.length!==size)continue;
+        const target=home?(villageRaidCrop(home)||destination.slice()):destination.slice();
+        const route=home?villageApproachRoute(home,anchor,target):[target];
+        let length=0,previous=positions[0];for(const point of route){length+=Math.hypot(point[0]-previous[0],point[2]-previous[2]);previous=point;}
+        const party={id:nextPillagerPartyId++,destination:target,route,home:home?{...home}:null,time:Math.max(100,length*2/1.3+45),leaving:false,members:[]};
         for(let i=0;i<positions.length;i++){
-            const m=spawnAdventureMob(PILLAGER_EGG,...positions[i]);if(!m)continue;
-            m.eggId=null;m.party=party;m.partyOffset=[offsets[i][0]-offsets[0][0],offsets[i][1]-offsets[0][1]];m.partyExit=positions[i];m.attackTimer=.8+i*.3;party.members.push(m);
+            const m=spawnAdventureMob(PILLAGER_EGG,...positions[i]);if(!m)break;
+            m.eggId=null;m.onGround=true;m.party=party;m.partyStep=0;m.partyOffset=[offsets[i][0]-offsets[0][0],offsets[i][1]-offsets[0][1]];m.partyExit=positions[i];m.attackTimer=.8+i*.3;party.members.push(m);
             if(home)m.raid={home:party.home,exit:m.partyExit,time:party.time,target:party.destination,loot:null,leaving:false};
         }
-        if(party.members.length>=PILLAGER_PARTY_MIN)return party;
+        if(party.members.length===size)return party;
         for(const m of party.members){disposeModModel(m.mesh);adventureMobs.splice(adventureMobs.indexOf(m),1);}
     }
     return null;
@@ -229,9 +232,18 @@ function guidePillagerParty(mob){
         party.leaving=true;
     }
     if(mob.raid)mob.raid.leaving=party.leaving;
-    const target=party.leaving?mob.partyExit:[party.destination[0]+mob.partyOffset[0],party.destination[1],party.destination[2]+mob.partyOffset[1]];
+    const route=party.route||[party.destination];
+    if(party.leaving&&mob.partyRetreatStep===undefined)mob.partyRetreatStep=(mob.partyStep||0)-1;
+    const index=party.leaving?mob.partyRetreatStep:(mob.partyStep||0);
+    const waypoint=route[index]||party.destination,exiting=party.leaving&&index<0;
+    const target=exiting?mob.partyExit:[waypoint[0]+mob.partyOffset[0],waypoint[1],waypoint[2]+mob.partyOffset[1]];
     const dx=target[0]-p.x,dz=target[2]-p.z,d=Math.hypot(dx,dz);
-    if(party.time< -30||party.leaving&&d<1.3&&Math.abs(target[1]-p.y)<1.5){dropRaidLoot(mob);mob.partyDone=true;return true;}
+    const arrived=d<1.3&&Math.abs(target[1]-p.y)<1.5;
+    if(party.time< -30||exiting&&arrived){dropRaidLoot(mob);mob.partyDone=true;return true;}
+    if(arrived){
+        if(party.leaving)mob.partyRetreatStep--;
+        else if(index<route.length-1)mob.partyStep=index+1;
+    }
     if(d>.65)steerEncounterMob(mob,dx,dz,1.3,1.98,.42);
     return true;
 }

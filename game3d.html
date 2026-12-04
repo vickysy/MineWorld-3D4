@@ -410,7 +410,7 @@
     <script src="cannons.js?v=20261019-closed-gates"></script>
     <script src="rail-vehicles.js?v=20261020-connected"></script>
     <script src="connected-home.js?v=20261020-connected"></script>
-    <script src="wilderness.js?v=20261127-caves"></script>
+    <script src="wilderness.js?v=20261204-village-spawns"></script>
     <script src="cave-networks.js?v=20261127-caves"></script>
     <script src="ladders.js?v=20261127-thin"></script>
     <script src="ecology.js?v=20261123-treasure"></script>
@@ -426,10 +426,10 @@
     <script src="player-skins.js?v=20261127-hand"></script>
     <script src="skin-editor.js?v=20261125-skins"></script>
     <script src="living-physics.js?v=20261126-encounters"></script>
-    <script src="encounter-rules.js?v=20261126-encounters"></script>
+    <script src="encounter-rules.js?v=20261204-village-spawns"></script>
     <script src="view-settings.js?v=20261126-view"></script>
     <script src="adventure-items.js?v=20261127-hand"></script>
-    <script src="adventure-mobs.js?v=20261126-patrols"></script>
+    <script src="adventure-mobs.js?v=20261204-village-spawns"></script>
     <script src="animal-leads.js?v=20261125-leads"></script>
     <script src="wildlife-companions.js?v=20261126-wolves"></script>
     <script src="desert-temple.js?v=20261124-polish"></script>
@@ -5581,15 +5581,15 @@
         }
 
         function spawnZombie() {
+            const spot = findNaturalZombieSpawn();
+            if (!spot) return null;
             const mesh = createZombieModel();
-            const angle = Math.random() * Math.PI * 2;
-            const dist = 25 + Math.random() * 15;
-            const x = camera.position.x + Math.cos(angle) * dist;
-            const z = camera.position.z + Math.sin(angle) * dist;
-            const y = getSurfaceHeight(x, z) + 2;
-            mesh.position.set(x, y, z);
+            mesh.position.copy(spot.position);
             scene.add(mesh);
-            zombies.push({ mesh, kind: 'zombie', vx: 0, vy: 0, vz: 0, onGround: false, soundTimer: Math.random() * 5, hp: 3, hurtTimer: 0, dying: false, deathTimer: 0, walkTime: 0 });
+            const zombie = { mesh, kind: 'zombie', vx: 0, vy: 0, vz: 0, onGround: true, soundTimer: Math.random() * 5, hp: 3, hurtTimer: 0, dying: false, deathTimer: 0, walkTime: 0,
+                villageApproach: spot.route, approachTime: 240 };
+            zombies.push(zombie);
+            return zombie;
         }
 
         function spawnVillagerAt(x, y, z) {
@@ -5597,7 +5597,8 @@
             const group = createVillagerModel();
             group.position.set(x, y, z);
             scene.add(group);
-            villagers.push({ mesh: group, kind:'villager', vx: 0, vy: 0, vz: 0, timer: 0, onGround: false, walkTime: 0, hp: 4, hurtTimer: 0, dying: false, deathTimer: 0 });
+            villagers.push({ mesh: group, kind:'villager', vx: 0, vy: 0, vz: 0, timer: 0, onGround: false, walkTime: 0, hp: 4, hurtTimer: 0, dying: false, deathTimer: 0,
+                raidHome: { x: Math.round(x), y: Math.round(y-1), z: Math.round(z), farm: false } });
         }
 
         function isAnimalSpawnSafe(x, y, z) {

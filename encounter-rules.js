@@ -2,6 +2,76 @@
 // targeting, walking/gravity and both damage blocks with updateZombieEncounter(z,delta).
 // Keep damage-state removal, sounds and animation. After damageMob's initial guard:
 // if(!encounterDamageAllowed(source))return false;
+function villageSpawnRadius(home){return home.farm?(wildernessVersion>=4?80:62):24;}
+function naturalVillageZones(x,z,home=null){
+    if(currentDimension!=='overworld'||selectedTerrain==='moon')return [];
+    const zones=new Map(),add=h=>{const key=h.x+','+h.z,old=zones.get(key);if(!old||villageSpawnRadius(h)>villageSpawnRadius(old))zones.set(key,h);};
+    // Include neighboring regions: a village boundary can cross the region containing the player.
+    if(selectedTerrain==='random'&&wildernessVersion>=3){
+        for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+            const region=villageRegion(x+dx*192,z+dz*192);if(region)add({...region,farm:true});
+        }
+    }
+    for(const v of villagers){
+        if(v.eggId||v.merchantId||v.dying||v.dimension&&v.dimension!==currentDimension)continue;
+        const h=v.raidHome||(v.raidHome={x:Math.round(v.mesh.position.x),y:Math.round(v.mesh.position.y-1),z:Math.round(v.mesh.position.z),farm:false});
+        if(Math.hypot(h.x-x,h.z-z)>220)continue;
+        if([...zones.values()].some(c=>c.farm&&Math.hypot(h.x-c.x,h.z-c.z)<villageSpawnRadius(c)))continue;
+        add(h);
+    }
+    if(home)add(home);
+    return [...zones.values()];
+}
+function insideVillageSpawnZone(x,z,zones){
+    return zones.some(h=>Math.hypot(x-h.x,z-h.z)<villageSpawnRadius(h)+6);
+}
+function naturalMobSpawnPoint(x,z,height,radius,zones,occupied){
+    x=Math.round(x);z=Math.round(z);
+    if(insideVillageSpawnZone(x,z,zones))return null;
+    const y=getSurfaceHeight(x,z)+1,p=new THREE.Vector3(x,y,z);
+    const floor=getBlock(x,y-1,z);
+    if(!isSolid(x,y-1,z)||isWaterType(floor)||floor===LAVA_ID||mobBodyBlocked(p,height,radius))return null;
+    for(let dy=0;dy<Math.ceil(height);dy++){
+        const type=getBlock(x,y+dy,z);if(isWaterType(type)||type===25||type===LAVA_ID)return null;
+    }
+    if(p.distanceToSquared(camera.position)<144||occupied.some(m=>m.mesh.position.distanceToSquared(p)<2.25))return null;
+    const top=Math.max(y+8,chunkMaxY.get(Math.floor(x/16)+','+Math.floor(z/16))||0);
+    for(let roof=y+2;roof<=top;roof++)if(isSolid(x,roof,z))return null;
+    return p;
+}
+function villageApproachRoute(home,origin,destination){
+    if(!home.farm)return [destination.slice()];
+    const dx=origin[0]-home.x,dz=origin[2]-home.z,y=home.y+1;
+    // Enter along the generated village roads, not straight through the houses.
+    const large=wildernessVersion>=4,edgeX=large?39:24,edgeZ=large?46:32,roadZ=large?9:-8;
+    const entry=Math.abs(dx)>Math.abs(dz)?[home.x+Math.sign(dx)*edgeX,y,home.z+roadZ]:[home.x,y,home.z+Math.sign(dz)*edgeZ];
+    const route=[entry];
+    if(entry[0]!==home.x)route.push([home.x,y,entry[2]]);
+    route.push([home.x,y,destination[2]],destination.slice());
+    return route;
+}
+function findNaturalZombieSpawn(){
+    const zones=naturalVillageZones(camera.position.x,camera.position.z);
+    const home=zones.filter(h=>Math.hypot(h.x-camera.position.x,h.z-camera.position.z)<villageSpawnRadius(h)+16)
+        .sort((a,b)=>Math.hypot(a.x-camera.position.x,a.z-camera.position.z)-Math.hypot(b.x-camera.position.x,b.z-camera.position.z))[0];
+    const occupied=[...zombies,...creepers,...villagers,...animals,...endermen,...adventureMobs].filter(m=>!m.dying);
+    const start=Math.random()*Math.PI*2,base=home?villageSpawnRadius(home)+10:25;
+    for(let attempt=0;attempt<24;attempt++){
+        const angle=start+attempt*Math.PI/4,distance=base+Math.random()*12+Math.floor(attempt/8)*4;
+        const x=(home?.x??camera.position.x)+Math.cos(angle)*distance,z=(home?.z??camera.position.z)+Math.sin(angle)*distance;
+        const position=naturalMobSpawnPoint(x,z,1.95,.35,zones,occupied);if(!position)continue;
+        return {position,route:home?villageApproachRoute(home,position.toArray(),[home.x,home.y+1,home.z]):null};
+    }
+    return null;
+}
+function guideZombieApproach(mob,delta){
+    if(!mob.villageApproach)return false;
+    mob.approachTime-=delta;
+    const p=mob.mesh.position,target=mob.villageApproach[0];
+    if(mob.approachTime<=0||!target){mob.villageApproach=null;return false;}
+    if(Math.hypot(target[0]-p.x,target[2]-p.z)<1.4&&Math.abs(target[1]-p.y)<2){mob.villageApproach.shift();return true;}
+    steerEncounterMob(mob,target[0]-p.x,target[2]-p.z,.55);return true;
+}
 function encounterDamageAllowed(source){
     return gameDifficulty!=='peaceful'||!['hostile','companion'].includes(source);
 }
@@ -90,7 +160,7 @@ function updateZombieEncounter(z,delta){
     }else if(target){
         const point=encounterTargetPosition(target),dx=point.x-z.mesh.position.x,dz=point.z-z.mesh.position.z;
         if(Math.hypot(dx,dz)>.85)steerEncounterMob(z,dx,dz,.55);
-    }else if(fighting)wanderEncounterMob(z,delta);
+    }else if(fighting&&!guideZombieApproach(z,delta))wanderEncounterMob(z,delta);
     moveWalkingMob(z,delta,1.95,.35);
     if(!fighting||!target||z.attackCooldown||!encounterTargetVisible(z,target,{range:1.5,maxHeight:1.5}))return;
     if(target===camera)takeDamage(1);else damageMob(target,1,friendly?'companion':'hostile');
