@@ -419,7 +419,7 @@
     <script src="outdoors.js?v=20261123-snow"></script>
     <script src="mining-cracks.js?v=20261123-cracks"></script>
     <script src="treasure-world.js?v=20261206-play-blocks"></script>
-    <script src="creative-inventory.js?v=20261125-forge"></script>
+    <script src="creative-inventory.js?v=20261206-visible-blocks"></script>
     <script src="world-audio-data.js?v=20261124-menu"></script>
     <script src="world-audio.js?v=20261126-earth"></script>
     <script src="voxel-style.js?v=20261206-play-blocks"></script>
@@ -4819,6 +4819,7 @@
             
             document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
             if (btnElement) btnElement.classList.add('active');
+            inventoryUI.scrollTop=0;
         };
 
         // 初始化快捷栏

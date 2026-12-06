@@ -102,6 +102,11 @@ function initCreativeInventory(){
         if(!el.querySelector('img')){const icon=document.createElement('span');appendItemIcon(icon,id);if(icon.querySelector('img'))el.prepend(icon.firstChild);}
     }
     inventoryUI.querySelector('p')?.remove();
+    document.getElementById('tab-build').prepend(
+        document.getElementById('inv-'+(SLIME_ID-12)),
+        document.getElementById('inv-'+(ICE_ID-12))
+    );
+    document.getElementById('tab-redstone').prepend(document.getElementById('inv-'+(STICKY_PISTON_ID-12)));
     document.getElementById('tab-weapon').prepend(document.getElementById('inv-'+(FISHING_ROD-12)));
     filterCatalog();renderHotbar();
     document.addEventListener('wheel',e=>{if(controls.isLocked&&!photoMode){e.preventDefault();selectHotbarIndex((activeHotbarSlot+(e.deltaY>0?1:8))%9);}},{passive:false});
