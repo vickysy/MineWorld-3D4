@@ -109,6 +109,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
             thermalReset();restoreThermalWorld({jobs:[{x:0,y:1,z:0,column:160}]});
             if(nukeJobs[0].radius!==50)throw Error('Legacy unfinished crater lost its original radius');
             clearThermalWorld();thermalPut(0,1,0,22);igniteNuke(0,1,0);
+            if(nukeJobs.length||!nuclearMissiles.length)throw Error('Nuke must fall visibly before blasting');
+            for(let i=0;i<200&&nuclearMissiles.length;i++)updateNuclearMissiles(1/60);
             if(nukeJobs[0].radius!==10)throw Error('New crater was not reduced');
             if(nukeJobs.length!==1)throw Error('Blast was not queued');
             tickNuclearBlast();if(!nukeJobs.length||nukeJobs[0].column>160)throw Error('Blast is not batched');
@@ -171,7 +173,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
         await live.getByRole('button',{name:'Creative',exact:true}).click();
         await live.getByRole('button',{name:'Moon',exact:true}).click();
         await live.getByRole('button',{name:'Start Game',exact:true}).click({timeout:60000});
-        await live.waitForFunction(()=>controls.isLocked&&isGameStarted);
+        await live.waitForFunction(()=>controls.isLocked&&isGameStarted&&!worldLoading);
         await live.mouse.move(640,400);
         await live.evaluate(()=>{
             const x=Math.round(camera.position.x),z=Math.round(camera.position.z)-3,y=Math.max(getSurfaceHeight(x,z),getSurfaceHeight(x,z+3))+5;

@@ -177,7 +177,7 @@ function openExtraFurniture(record,content,button) {
         button('Save',()=>{data.note=input.value;data.on=true;showToast('Notes saved.');});
     } else if(record.id===88||record.id===NIGHTSTAND_ID) {
         if(record.id===88)
-        button(record.data.open?'Close Doors':'Open Doors',()=>{record.data.open=!record.data.open;queueRoomBlockChange(record.x,record.y,record.z);openFurniturePanel(record);});
+        button(record.data.open?'Close Doors':'Open Doors',()=>{record.data.open=!record.data.open;homeChanged(record);openFurniturePanel(record);});
         const select=document.createElement('select');select.setAttribute('aria-label','Stored item');
         for(const id of new Set(Object.values(getInventorySlotMapping()))) {const o=document.createElement('option');o.value=id;o.textContent=getBlockName(id);select.appendChild(o);}
         const count=document.createElement('p'),refresh=()=>{count.textContent=`Stored: ${data.storage?.[select.value]||0} / 64`;};select.onchange=refresh;refresh();content.append(select,count);
@@ -210,7 +210,7 @@ function updateExtraFurniture(model,data,delta) {
     if(model.userData.stream)model.userData.stream.visible=!!data.on;
     if(model.userData.light) {model.userData.light.intensity=data.on?1.2:0;model.userData.shade.material.emissive.setHex(data.on?0x9a6725:0);}
     if(data.using>0) {
-        if(seatedAt?.key!==`${currentDimension}|${model.position.toArray().join(',')}`)data.using=0;
+        if(seatedAt?.key!==(model.userData.miniatureKey||`${currentDimension}|${model.position.toArray().join(',')}`))data.using=0;
         else {data.using=Math.max(0,data.using-delta);if(!data.using){data.flushing=1.6;playSound('swim');showToast('Finished.');}}
     }
     if(data.flushing>0)data.flushing=Math.max(0,data.flushing-delta);

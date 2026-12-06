@@ -134,7 +134,7 @@ function openKitchenFurniture(record,content,button) {
         button('Take',()=>{if(!(data.cooked>0))return;data.cooked--;playerInventory[40]=(playerInventory[40]||0)+1;updateInventoryCounts();closeFurniturePanel(false);showCookedMeatPrompt();});
     } else if(KITCHEN_FOOD[id] || id===119&&data.foodItem) {
         button('Eat',()=>{
-            if(id===119){delete data.foodItem;closeFurniturePanel(false);}else{closeFurniturePanel(false);setBlock(record.x,record.y,record.z,0);}
+            if(id===119){delete data.foodItem;closeFurniturePanel(false);}else{closeFurniturePanel(false);if(record.micro)miniatureRemove(record);else setBlock(record.x,record.y,record.z,0);}
             health=maxHealth;hunger=maxHunger;resetFoodTimers();updateHUD();showToast('Health and hunger restored.');controls.lock();
         });
         if(id===119)button('Take',()=>{const food=data.foodItem;if(!food)return;delete data.foodItem;playerInventory[food]=(playerInventory[food]||0)+1;updateInventoryCounts();closeFurniturePanel();});
@@ -152,7 +152,7 @@ function updateKitchenFurniture(model,data,delta) {
     if(!model)return;
     if(data.cooking>0){data.cooking=Math.max(0,data.cooking-delta);if(data.cooking===0){data.cooked=(data.cooked||0)+1;showToast('Cooking complete.');}}
     for(const burner of model.userData.burners||[])burner.material.emissive.setHex(data.cooking?0xc24d19:0);
-    if(furnitureFocus && furnitureData.get(furnitureFocus)===data) {
+    if(furnitureFocus && (furnitureData.get(furnitureFocus)===data||miniatureRecords.get(furnitureFocus)?.data===data)) {
         const status=document.getElementById('cooking-status');
         if(status)status.textContent=data.cooking?`Cooking... ${Math.ceil(data.cooking)} s`:`Cooked Meat: ${data.cooked||0}`;
     }
@@ -172,10 +172,11 @@ function fillHomeWaterBucket(data) {
 
 function addWaterDroplets(model,kind) {
     const water=new THREE.Group();water.visible=false;model.add(water);model.userData.waterDrops=water;water.userData.kind=kind;
-    const count=kind==='shower'?24:kind==='hydrant'?18:10;
+    const count=kind==='shower'?40:kind==='hydrant'?18:10;
     for(let i=0;i<count;i++) {
-        const drop=addModelBox(water,0.024,kind==='shower'?0.065:0.025,0.024,0x9ad9ef,0,0,0);
-        drop.material.transparent=true;drop.material.opacity=0.6;drop.material.depthWrite=false;
+        const drop=addModelBox(water,0.024,kind==='shower'?0.10:0.025,0.024,0x9ad9ef,0,0,0);
+        drop.material.transparent=true;drop.material.opacity=0.8;drop.material.depthWrite=false;
+        drop.material.emissive.setHex(0x19333c);
     }
 }
 
@@ -185,7 +186,7 @@ function updateWaterDroplets(model,data,delta) {
     water.userData.time=(water.userData.time||0)+delta;
     water.children.forEach((drop,i)=>{
         const t=(water.userData.time*1.7+i/water.children.length)%1;
-        if(water.userData.kind==='shower')drop.position.set(((i%4)-1.5)*0.09,1.03-t*1.5,Math.floor(i%12/4)*0.1-0.06);
+        if(water.userData.kind==='shower')drop.position.set(((i%5)-2)*(.06+t*.025),1.03-t*t*1.5,(Math.floor(i%20/5)-1.5)*(.065+t*.02)+.04);
         else if(water.userData.kind==='hydrant')drop.position.set(0.33+t*0.85,0.04-0.48*t*t,Math.sin(i*2.4)*t*0.1);
         else drop.position.set(Math.sin(i*2.4)*t*0.025,0.6-t*0.19,-0.03+Math.cos(i*2.4)*t*0.025);
     });
@@ -200,7 +201,7 @@ function isPassableHomeCell(x,y,z,type=getBlock(x,y,z)) {
 
 function showerNeighbors(record,doorsOnly=false) {
     const yaw=record.data.yaw||0,dx=Math.round(Math.cos(yaw)),dz=-Math.round(Math.sin(yaw));
-    return [-1,1].map(side=>furnitureRecord(record.x+dx*side,record.y,record.z+dz*side))
+    return [-1,1].map(side=>record.micro?miniatureNeighbor(record,dx*side,0,dz*side):furnitureRecord(record.x+dx*side,record.y,record.z+dz*side))
         .map(r=>r && (doorsOnly?r.id===SHOWER_DOOR_ID:[112,SHOWER_DOOR_ID].includes(r.id)) && Math.cos((r.data.yaw||0)-yaw)>0.99?r:null);
 }
 
@@ -209,7 +210,8 @@ function toggleShowerDoors(record) {
     while(queue.length && connected.size<64)for(const r of showerNeighbors(queue.shift(),true))if(r&&!connected.has(r.key)){connected.set(r.key,r);queue.push(r);}
     const open=!record.data.open;
     if(!open)for(const r of connected.values()) {
-        const touches=(p,radius,low,high)=>Math.abs(p.x-r.x)<0.5+radius&&Math.abs(p.z-r.z)<0.5+radius&&high>r.y-0.5&&low<r.y+1.5;
+        const s=r.micro?microCellSize(r.cell):1;
+        const touches=(p,radius,low,high)=>Math.abs(p.x-r.x)<0.5*s+radius&&Math.abs(p.z-r.z)<0.5*s+radius&&high>r.y-0.5*s&&low<r.y+1.5*s;
         const occupied=touches(camera.position,getPlayerRadius(),camera.position.y-getPlayerHeight(),camera.position.y+0.2*playerScale)||
             [...villagers,...zombies,...creepers,...animals,...endermen].some(m=>!m.dying&&touches(m.mesh.position,0.35,m.mesh.position.y-0.8,m.mesh.position.y+1));
         if(occupied){showToast('Doorway is occupied.');return false;}
@@ -219,7 +221,7 @@ function toggleShowerDoors(record) {
 }
 
 function updateShowerGlass(model,data,delta) {
-    const record={x:model.position.x,y:model.position.y,z:model.position.z,data};
+    const record=miniatureRecords.get(model.userData.miniatureKey)||{x:model.position.x,y:model.position.y,z:model.position.z,data};
     const neighbors=showerNeighbors(record);
     model.userData.glassPosts.forEach((post,i)=>post.visible=!neighbors[i]);
     if(model.userData.itemId!==SHOWER_DOOR_ID)return;
@@ -250,7 +252,8 @@ function updateSofaConnections(model,data) {
     const yaw=model.rotation.y,dir=[Math.round(Math.cos(yaw)),0,-Math.round(Math.sin(yaw))];
     const sections=model.userData.sofaSections||[model],width=sections.length;
     const connected=offset=>{
-        const p=model.position.clone().add(new THREE.Vector3(...dir).multiplyScalar(offset)),r=furnitureRecord(Math.round(p.x),Math.round(p.y),Math.round(p.z));
+        const tiny=miniatureRecords.get(model.userData.miniatureKey);
+        const p=model.position.clone().add(new THREE.Vector3(...dir).multiplyScalar(offset)),r=tiny?miniatureNeighbor(tiny,dir[0]*offset,0,dir[2]*offset):furnitureRecord(Math.round(p.x),Math.round(p.y),Math.round(p.z));
         return r && [83,126,XL_SOFA_ID].includes(r.id) && Math.cos((r.data.yaw||0)-(data.yaw||0))>0.99;
     };
     sections.forEach((section,i)=>{section.userData.sofaArms[0].visible=i===0&&!connected(-1);section.userData.sofaArms[1].visible=i===width-1&&!connected(width);});

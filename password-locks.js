@@ -63,7 +63,7 @@ function rebuildPasswordCircuits() {
             queue.push(...wireNeighbors(n.x,n.y,n.z).filter(p=>!seen.has(machineKey(p.x,p.y,p.z))));
         }
     }
-    for(const [key,type] of machineCells)if(type===PISTON_ID) {
+    for(const [key,type] of machineCells)if(isPistonType(type)) {
         const [x,y,z]=key.split(',').map(Number),locks=new Set();
         for(let dx=-5;dx<=5;dx++)for(let dy=-5;dy<=5;dy++)for(let dz=-5;dz<=5;dz++) {
             const distance=dx*dx+dy*dy+dz*dz;if(distance>25)continue;
@@ -88,13 +88,17 @@ function canEditPasswordCircuit(x,y,z,actor=lockEditActor||localLockIdentity?.id
             if(i>=2&&!getBlock(...cell))break;
         }
     }
-    if([28,30,31,REDSTONE_DUST_ID,PASSWORD_LOCK_ID,PISTON_ID].includes(type)) {
+    if([28,30,31,REDSTONE_DUST_ID,PASSWORD_LOCK_ID,PISTON_ID,STICKY_PISTON_ID].includes(type)) {
         for(const n of redstoneNeighbors(x,y,z))if(!ownsPasswordBindings(lockedWireCells.get(machineKey(n.x,n.y,n.z)),actor))return false;
     }
     return true;
 }
 function lockedBlockWriteAllowed(x,y,z,type) {
     if(lockWriting||machineWriting||multiplayerRoom?.role==='guest'&&multiplayerRoom.applying)return true;
+    const parent=microParentKey(x,y,z);
+    if(microPlacements.has(parent)||fineRoots.has(parent))for(const r of miniatureRecords.values()){
+        if(r.dimension===currentDimension&&(r.id===PASSWORD_LOCK_ID||!canEditMiniature(r))&&[r.cell,...r.parts].some(c=>c.x===x&&c.y===y&&c.z===z))return false;
+    }
     if(type===PASSWORD_LOCK_ID||getBlock(x,y,z)===PASSWORD_LOCK_ID)return false;
     return canEditPasswordCircuit(x,y,z,undefined,type);
 }

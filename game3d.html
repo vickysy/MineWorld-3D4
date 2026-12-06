@@ -395,41 +395,43 @@
     <script src="three-pointer-lock-r128.js"></script>
     <script src="three-reflector-r128.js"></script>
     <link rel="stylesheet" href="inventory.css?v=20261125-forge">
-    <script src="world-expansion.js?v=20261126-companions"></script>
-    <script src="home-city.js?v=20261124-adventure"></script>
-    <script src="kitchen-home.js?v=20261020-connected"></script>
+    <script src="world-expansion.js?v=20261206-play-blocks"></script>
+    <script src="home-city.js?v=20261206-play-blocks"></script>
+    <script src="kitchen-home.js?v=20261206-play-blocks"></script>
     <script src="city-life.js?v=end-islands-1"></script>
-    <script src="surveillance.js?v=20261018-tools"></script>
+    <script src="surveillance.js?v=20261206-play-blocks"></script>
     <script src="peerjs-1.5.5.min.js"></script>
-    <script src="multiplayer.js?v=20261125-skins"></script>
+    <script src="multiplayer.js?v=20261206-play-blocks"></script>
     <script src="thermal-world.js?v=20261124-adventure"></script>
-    <script src="launchers.js?v=20261110-repairs"></script>
+    <script src="launchers.js?v=20261206-play-blocks"></script>
     <script src="construction.js?v=20261118-outdoors"></script>
-    <script src="redstone-machines.js?v=20261110-repairs"></script>
-    <script src="password-locks.js?v=20261018-locks"></script>
-    <script src="cannons.js?v=20261019-closed-gates"></script>
+    <script src="redstone-machines.js?v=20261206-play-blocks"></script>
+    <script src="password-locks.js?v=20261206-play-blocks"></script>
+    <script src="cannons.js?v=20261206-play-blocks"></script>
     <script src="rail-vehicles.js?v=20261020-connected"></script>
-    <script src="connected-home.js?v=20261020-connected"></script>
+    <script src="connected-home.js?v=20261206-play-blocks"></script>
     <script src="wilderness.js?v=20261204-village-spawns"></script>
     <script src="cave-networks.js?v=20261127-caves"></script>
     <script src="ladders.js?v=20261127-thin"></script>
-    <script src="ecology.js?v=20261123-treasure"></script>
+    <script src="ecology.js?v=20261206-play-blocks"></script>
     <script src="golden-food.js?v=20261127-hand"></script>
     <script src="celestial-sky.js?v=20261126-sky"></script>
     <script src="outdoors.js?v=20261123-snow"></script>
     <script src="mining-cracks.js?v=20261123-cracks"></script>
-    <script src="treasure-world.js?v=20261125-forge"></script>
+    <script src="treasure-world.js?v=20261206-play-blocks"></script>
     <script src="creative-inventory.js?v=20261125-forge"></script>
     <script src="world-audio-data.js?v=20261124-menu"></script>
     <script src="world-audio.js?v=20261126-earth"></script>
-    <script src="voxel-style.js?v=20261125-skins"></script>
+    <script src="voxel-style.js?v=20261206-play-blocks"></script>
+    <script src="play-blocks.js?v=20261206-play-blocks"></script>
+    <script src="miniature-world.js?v=20261206-play-blocks"></script>
     <script src="player-skins.js?v=20261127-hand"></script>
     <script src="skin-editor.js?v=20261125-skins"></script>
     <script src="living-physics.js?v=20261126-encounters"></script>
     <script src="encounter-rules.js?v=20261204-village-spawns"></script>
     <script src="view-settings.js?v=20261126-view"></script>
     <script src="adventure-items.js?v=20261127-hand"></script>
-    <script src="adventure-mobs.js?v=20261204-village-spawns"></script>
+    <script src="adventure-mobs.js?v=20261206-play-blocks"></script>
     <script src="animal-leads.js?v=20261125-leads"></script>
     <script src="wildlife-companions.js?v=20261126-wolves"></script>
     <script src="desert-temple.js?v=20261124-polish"></script>
@@ -2412,14 +2414,14 @@
                     p.mesh.material.opacity = 0.82 * Math.max(0, Math.min(1, p.life / (p.maxLife * 0.4)));
                 } else if(p.blastSmoke) {
                     p.velocity.multiplyScalar(Math.exp(-1.6*delta));
-                    p.velocity.y+=.65*delta;
+                    p.velocity.y+=.65*delta*(p.effectScale||1);
                     p.mesh.position.addScaledVector(p.velocity,delta);
                     const age=p.maxLife-p.life;
-                    p.mesh.scale.setScalar(1+age*.55);
+                    p.mesh.scale.setScalar((1+age*.55)*(p.effectScale||1));
                     p.mesh.rotation.y+=delta*.3;
                     p.mesh.material.opacity=.8*Math.min(1,Math.max(0,p.life/(p.maxLife*.75)));
                 } else {
-                    p.velocity.y -= 2.2 * delta;
+                    p.velocity.y -= 2.2 * delta*(p.effectScale||1);
                     p.mesh.position.addScaledVector(p.velocity, delta);
                     p.mesh.rotation.x += delta * 5;
                     p.mesh.rotation.y += delta * 4;
@@ -2864,7 +2866,7 @@
         // Collision and visual occlusion differ: leaves have holes and glass transmits light.
         function occludesBlockFaces(type) {
             return isSolidType(type) && !HIDDEN_BLOCKS[type] && !HOME_ITEMS[type] &&
-                !MACHINE_ITEMS[type] && !LEAF_TYPES.has(type) && !TREASURE_SHAPED.has(type) && type!==SNOW_LAYER_ID && !isTrapdoor(type) &&
+                !MACHINE_ITEMS[type] && !LEAF_TYPES.has(type) && !TREASURE_SHAPED.has(type) && !isTranslucentPlayBlock(type) && type!==SNOW_LAYER_ID && !isTrapdoor(type) &&
                 ![6,8,9,16,17,18,47,48,49,PISTON_HEAD_ID,FRIDGE_TOP_ID,FURNITURE_PART_ID].includes(type);
         }
 
@@ -3108,6 +3110,7 @@
 
         function resetMicroBlock(x, y, z) {
             const parent = microParentKey(x, y, z);
+            if(microPlacements.has(parent)||fineRoots.has(parent))clearMiniatureParent(x,y,z);
             if (fineRoots.has(parent)) {
                 for (const key of fineVoxelEdits.keys()) if (key.startsWith(parent+'@')) fineVoxelEdits.delete(key);
                 rebuildFineIndex();
@@ -3231,6 +3234,7 @@
         }
 
         function placeMicroBlock(hit, itemType) {
+            const device=placeMiniatureDevice(hit,itemType);if(device!==null)return device;
             if (!hit || !hit.norm.lengthSq() || isToolItem(itemType) || [39,40,45,46,GROW_POTION_ID].includes(itemType)) return false;
             if (!materials[itemType] || !hasInventoryItem(itemType)) return false;
             let type=itemType===WATER_BUCKET_ID ? 24 : itemType;
@@ -3381,6 +3385,7 @@
             }
             function emitCell(c, faceIndex) {
                 const cellKey=detailKey(c);
+                const device=miniatureRecord(c);if(device&&miniatureCustom(device.id))return;
                 if (refinedMicroCells.has(cellKey)) { renderFineCell(c); return; }
                 const type=getMicroType(c);
                 const coarse=microAncestor(c,1);
@@ -3401,7 +3406,8 @@
                     return;
                 }
                 const neighbor=getMicroType(neighborCell);
-                if (occludesBlockFaces(neighbor)) return;
+                const adjacentDevice=miniatureRecord(neighborCell);
+                if (occludesBlockFaces(neighbor)&&!(adjacentDevice&&miniatureCustom(adjacentDevice.id))) return;
                 if (neighbor===type && LEAF_TYPES.has(type) && c.x===neighborCell.x && c.y===neighborCell.y && c.z===neighborCell.z) return;
                 if (neighbor===type && type===SNOW_LAYER_ID && microSnowFill(c)>.9999 && microSnowFill(neighborCell)>.9999) return;
                 if (neighbor===type && [6,24,43,47].includes(type)) return;
@@ -3810,7 +3816,7 @@
             return touchedChunks;
         }
 
-        function mineBlock(hit, useScanner) {
+        function mineBlock(hit, useScanner, hitNormal) {
             if(getBlock(hit.x,hit.y,hit.z)===PASSWORD_LOCK_ID){minePasswordLock(hit.x,hit.y,hit.z);return;}
             if(!canEditPasswordCircuit(hit.x,hit.y,hit.z)){showToast('Only the lock owner can change this circuit.');return;}
             if(getBlock(hit.x,hit.y,hit.z)===PISTON_HEAD_ID) {
@@ -3821,6 +3827,11 @@
             if(furniture) hit=new THREE.Vector3(furniture.x,furniture.y,furniture.z);
             const targetType = getBlock(hit.x, hit.y, hit.z);
             if (targetType === 0) return;
+            if(targetType===1&&hitNormal?.y>0){
+                setBlock(hit.x,hit.y,hit.z,2);
+                spawnBlockBreakParticles(hit.x,hit.y,hit.z,1);
+                playMineSound(1);return;
+            }
 
             const dirtyChunks = new Set();
             const minedItem = getDroppedItemForBlock(targetType);
@@ -3840,7 +3851,7 @@
             if (targetType === GLASS_SENSOR_DOOR_BOTTOM_ID || targetType === GLASS_SENSOR_DOOR_OPEN_ID) setBlockNoRebuild(hit.x, hit.y + 1, hit.z, 0, dirtyChunks);
             if (targetType === GLASS_SENSOR_DOOR_TOP_ID) setBlockNoRebuild(hit.x, hit.y - 1, hit.z, 0, dirtyChunks);
             if (targetType === GLASS_SENSOR_DOOR_OPEN_ID) setBlockNoRebuild(hit.x, hit.y - 1, hit.z, 0, dirtyChunks);
-            if (targetType === PISTON_ID) {
+            if (isPistonType(targetType)) {
                 pistonDirections.delete(`${hit.x},${hit.y},${hit.z}`);
                 pistonTimers.delete(`${hit.x},${hit.y},${hit.z}`);
             }
@@ -3875,7 +3886,7 @@
             return primeTNT(x,y,z);
         }
 
-        function igniteNuke(x, y, z) {return beginNuclearBlast(x,y,z);}
+        function igniteNuke(x, y, z) {return dropNuclearBomb(x,y,z);}
 
         function releaseChunkMesh(mesh) {
             scene.remove(mesh);
@@ -4661,6 +4672,7 @@
             }
 
             updatePlayerAnimation(playerDelta, isMoving);
+            const landingSpeed=velocity.y;
 
             if (isTinyMode() || playerScale>1 || activeMech || creativeFlying || onLadder) {
                 const before = camera.position.clone();
@@ -4689,7 +4701,7 @@
             }
 
             updateFootstepSound(footstepStart,onGroundPhys&&!inWaterPhys&&!onLadder);
-            updateFallDamage(footstepStart,environment,onGroundPhys);
+            if(!bounceOnSlime(footstepStart,landingSpeed))updateFallDamage(footstepStart,environment,onGroundPhys);
             if (creativeFlying && holdingDescend && velocity.y === 0 &&
                 checkScaledCollision(camera.position.clone().add(new THREE.Vector3(0,-0.004*Math.min(playerScale,1),0)))) {
                 creativeFlying = false;
@@ -4855,6 +4867,7 @@
 
         function isTinySolidAtPoint(x, y, z) {
             const c = microCellAt(x,y,z);
+            const device=miniatureRecord(c);if(device&&miniatureCustom(device.id))return miniatureBoundsHit(device,[x,y,z],[x+1e-9,y+1e-9,z+1e-9]);
             const type=getMicroType(c);
             if(isTrapdoor(type)&&!trapMicroBounds(c,type).containsPoint(new THREE.Vector3(x,y,z)))return false;
             if(type===SNOW_LAYER_ID && y>=c.y-.5+(c.my+microSnowFill(c))*microCellSize(c))return false;
@@ -4867,6 +4880,7 @@
         }
 
         function microVolumeCollides(c, min, max) {
+            const device=miniatureRecord(c);if(device&&miniatureCustom(device.id))return miniatureBoundsHit(device,min,max);
             const size=microCellSize(c);
             const corner=[c.x-0.5+c.mx*size,c.y-0.5+c.my*size,c.z-0.5+c.mz*size];
             if (corner.some((v,i)=>v>=max[i] || v+size<=min[i])) return false;
@@ -5049,7 +5063,7 @@
             if(HOME_ITEMS[type] || type===FRIDGE_TOP_ID || type===FURNITURE_PART_ID || type===NETHER_PORTAL_ID || type===END_PORTAL_ID) return false;
             if(MACHINE_ITEMS[type]||[PISTON_HEAD_ID,OBSIDIAN_ID,7,8,9,10,11,14,15,16,17,18,19,20,26,27,28,48,49,50,52,FIRE_ID].includes(type))return false;
             return type !== 0 && type !== BARRIER_ID && type !== LAVA_ID && type !== 24 && type !== 25 &&
-                type !== 30 && type !== 31 && type !== 32 && type !== PISTON_ID;
+                type !== 30 && type !== 31 && type !== 32 && !isPistonType(type);
         }
 
         function pushPlayerFromPiston(x, y, z, dir) {
@@ -5890,7 +5904,7 @@
             if (blockType === 0) return;
             if (isCreativeMode() || blockType === 5 || blockType === 42) {
                 cancelMining();
-                mineBlock(hit, useScanner);
+                mineBlock(hit, useScanner, hitNormal);
                 return;
             }
             const key = `${hit.x},${hit.y},${hit.z}`;
@@ -5923,7 +5937,7 @@
             if (miningState.progress >= 1) {
                 const finished = miningState;
                 cancelMining();
-                mineBlock(finished.hit, finished.useScanner);
+                mineBlock(finished.hit, finished.useScanner, finished.hitNormal);
             }
         }
 
@@ -6094,6 +6108,7 @@
             }
             if(handleLeadClick(e))return;
             if(handleAdventureClick(e))return;
+            if(handleMiniatureClick(e))return;
             if(handleTreasureClick(e))return;
             if(fishingClick(e))return;
             if(e.button===2&&!e.shiftKey&&!drivingCar&&!isToolItem(currentBlock)&&tryEnterCityCar())return;
@@ -6429,7 +6444,7 @@
                             for (let p of redstoneNeighbors(hit.x, hit.y, hit.z)) {
                                 if (getBlock(p.x, p.y, p.z) === 28) {
                                     const touchesMachine = redstoneNeighbors(p.x, p.y, p.z)
-                                        .some(n => getBlock(n.x, n.y, n.z) === PRESSURE_PLATE_ID || getBlock(n.x, n.y, n.z) === PISTON_ID);
+                                        .some(n => getBlock(n.x, n.y, n.z) === PRESSURE_PLATE_ID || isPistonType(getBlock(n.x, n.y, n.z)));
                                     if (touchesMachine) {
                                         showToast("Redstone machine powered.");
                                         break;
@@ -6623,7 +6638,7 @@
                             if (matId === OBSIDIAN_ID||matId===BLACKSTONE_ID) activatePortalNear(placePos.x,placePos.y,placePos.z);
                             if (matId === DRY_SPONGE_ID) absorbWaterAround(placePos.x, placePos.y, placePos.z);
                             if (matId === 26 || matId === 27) updateRailsAround(placePos.x, placePos.y, placePos.z);
-                            if (matId === PISTON_ID) {
+                            if (isPistonType(matId)) {
                                 rememberPistonDirectionFromHit(placePos.x, placePos.y, placePos.z, norm);
                                 showToast("Piston placed. Power it with redstone and a lever.");
                             }
@@ -7282,6 +7297,7 @@
         initAnimalLeads();
         initWildlifeCompanions();
         initGoldenFood();
+        initPlayBlocks();
         initCelestialSky({scene,camera,dirLight});
         initSoundControls();
         initCreativeInventory();

@@ -24,11 +24,12 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
             isGameStarted=true;gameMode='creative';controls.isLocked=true;playerScale=1;
             camera.position.set(0.0025,2.1,0.0025);
             buildChunkMesh(0,0);buildChunkMesh(-1,0);
-            check(document.getElementById('inv-36').nextElementSibling.id==='inv-54','Grow potion is next to shrink potion');
+            check(document.querySelector('[data-item="46"]')&&document.querySelector('[data-item="66"]'),'Both size potions are in the searchable catalog');
             selectSlot(54);
             check(currentBlock===GROW_POTION_ID,'New inventory slot selects Grow Potion');
             check(recipes.some(r=>r.out===GROW_POTION_ID),'Grow Potion has a survival crafting recipe');
             gameMode='survival';
+            setBlock(-2,1,2,12);setWorkbench([-2,1,2]);
             for(const [ore,potion] of [[36,46],[37,66]]) {
                 playerInventory[ore]=2;playerInventory[23]=3;playerInventory[potion]=0;
                 currentBlock=ore;craftSlotClick(0);craftSlotClick(1);

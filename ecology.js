@@ -229,6 +229,7 @@ function handleEcologyClick(e){
 
 function hasWorkbench(){
     if(isCreativeMode())return true;
+    if(workbenchFocus?.level)return getMicroType(workbenchFocus)===12&&camera.position.distanceTo(miniatureCenter(workbenchFocus))<=6*microCellSize(workbenchFocus);
     return workbenchFocus&&getBlock(...workbenchFocus)===12&&camera.position.distanceTo(new THREE.Vector3(...workbenchFocus))<=6;
 }
 function recipeNeedsWorkbench(recipe){return ![12,7,16,59,65,187,WHEAT_SEEDS,RICE_SEEDS].includes(recipe.out);}
@@ -242,7 +243,7 @@ function setWorkbench(at=null){
     inventoryUI.querySelector('h2').textContent=isCreativeMode()?'Creative Inventory':at?'Crafting Table':'Inventory & Crafting';checkRecipes();updateCraftingUI();updateInventoryCounts();
 }
 function openWorkbench(hit){
-    setWorkbench([hit.x,hit.y,hit.z]);controls.unlock();isInventoryOpen=true;blocker.style.display='flex';
+    setWorkbench(hit.microCell||[hit.x,hit.y,hit.z]);controls.unlock();isInventoryOpen=true;blocker.style.display='flex';
     document.getElementById('start-menu').style.display='none';document.getElementById('pause-menu').style.display='none';inventoryUI.style.display='block';
 }
 function initEcology(){

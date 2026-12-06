@@ -44,7 +44,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
             machineReset();machinePut(5,1,0,TNT_ID);machinePut(6,1,0,TNT_ID);igniteTNT(5,1,0);
             check(movingTNT.size===1&&getBlock(6,1,0)===TNT_ID&&!explosionParticles.length,'Ignition starts a fuse instead of instantly destroying neighbors');
             machineTicks(3.8);check(movingTNT.size===1&&!explosionParticles.length,'Four-second fuse remains visible');
-            machineTicks(0.4);check(explosionParticles.length>0&&getBlock(6,1,0)===0&&movingTNT.size===1,'Explosion primes the adjacent TNT');
+            machineTicks(0.4);check(explosionParticles.length>0&&getBlock(6,1,0)===0&&movingTNT.size===0,'Connected TNT explodes together after the visible fuse');
             machineTicks(4.2);check(!movingTNT.size,'Chain reaction finishes without duplicate projectiles');
 
             machineReset();setupPiston();machinePut(0,0,0,28);machinePut(-1,0,0,31);
@@ -283,6 +283,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
         await live.goto(process.env.GAME_URL||pathToFileURL(path.resolve(__dirname,'../game3d.html')).href);
         await live.getByRole('button',{name:'Creative',exact:true}).click();
         await live.getByRole('button',{name:'Start Game',exact:true}).click();
+        await live.waitForFunction(()=>isGameStarted&&!worldLoading);
         const at=await live.evaluate(()=>{
             const x=Math.round(camera.position.x)+5,z=Math.round(camera.position.z),y=Math.round(camera.position.y)+8;
             for(let dx=-4;dx<=35;dx++)for(let dz=-3;dz<=3;dz++)for(let dy=-1;dy<=6;dy++)

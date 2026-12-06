@@ -16,14 +16,14 @@ const validPistonDirection=d=>d&&[d.x,d.y,d.z].every(Number.isSafeInteger)&&Math
 
 function machineBlockChanged(x,y,z,oldType,type) {
     const key=machineKey(x,y,z);
-    if([21,28,30,31,52,53,145,146,147,148].includes(type))machineCells.set(key,type);else machineCells.delete(key);
-    if(!circuitDirty)circuitDirty=[28,30,31,PISTON_ID,REDSTONE_DUST_ID,BUTTON_ID].includes(oldType)||
-        [28,30,31,PISTON_ID,REDSTONE_DUST_ID,BUTTON_ID,PASSWORD_LOCK_ID].includes(type)||oldType===PASSWORD_LOCK_ID||hiddenRedstone.has(key)||
+    if([21,28,30,31,52,53,145,146,147,148,STICKY_PISTON_ID].includes(type))machineCells.set(key,type);else machineCells.delete(key);
+    if(!circuitDirty)circuitDirty=[28,30,31,PISTON_ID,STICKY_PISTON_ID,REDSTONE_DUST_ID,BUTTON_ID].includes(oldType)||
+        [28,30,31,PISTON_ID,STICKY_PISTON_ID,REDSTONE_DUST_ID,BUTTON_ID,PASSWORD_LOCK_ID].includes(type)||oldType===PASSWORD_LOCK_ID||hiddenRedstone.has(key)||
         redstoneNeighbors(x,y,z).some(n=>machineCells.get(machineKey(n.x,n.y,n.z))===REDSTONE_DUST_ID);
     if(oldType!==type){buttonTimers.delete(key);buttonFaces.delete(key);}
     if(oldType!==type)hiddenRedstone.delete(key);
     if(machineWriting||oldType===type)return;
-    if(oldType===PISTON_ID) {
+    if(isPistonType(oldType)) {
         const state=pistonStates.get(key);pistonStates.delete(key);pistonDirections.delete(key);pistonTimers.delete(key);pistonModes.delete(key);pistonPowerEdges.delete(key);doorOpenTimers.delete(key);
         if(state&&thermalAuthority()) {
             const d=state.dir,at=[x+d.x,y+d.y,z+d.z];
@@ -80,7 +80,7 @@ function rebuildCircuitPower() {
     }
     // One powered wire serves eight nearby pistons. Distance/key order is stable across reloads.
     const candidates=[],loads=new Map();
-    for(const [piston,type] of machineCells)if(type===PISTON_ID) {
+    for(const [piston,type] of machineCells)if(isPistonType(type)) {
         const [x,y,z]=piston.split(',').map(Number);
         for(let dx=-PISTON_WIRE_RANGE;dx<=PISTON_WIRE_RANGE;dx++)for(let dy=-PISTON_WIRE_RANGE;dy<=PISTON_WIRE_RANGE;dy++)
             for(let dz=-PISTON_WIRE_RANGE;dz<=PISTON_WIRE_RANGE;dz++) {
@@ -99,7 +99,7 @@ function rebuildCircuitPower() {
 }
 function machinePowered(x,y,z) {
     rebuildCircuitPower();
-    if(getBlock(x,y,z)===PISTON_ID)return poweredPistonCells.has(machineKey(x,y,z));
+    if(isPistonType(getBlock(x,y,z)))return poweredPistonCells.has(machineKey(x,y,z));
     return redstoneNeighbors(x,y,z).some(n=>getBlock(n.x,n.y,n.z)===31||(buttonTimers.get(machineKey(n.x,n.y,n.z))||0)>0||poweredWireCells.has(machineKey(n.x,n.y,n.z)));
 }
 function handleMachineClick(e) {
@@ -112,8 +112,8 @@ function handleMachineClick(e) {
     if(hit.type===PASSWORD_LOCK_ID){openPasswordLockPanel(hit.x,hit.y,hit.z);return true;}
     if(hit.previous&&!canEditPasswordCircuit(...hit.previous,undefined,currentBlock)){showToast('Only the lock owner can change this circuit.');return true;}
     if(hit.type===BUTTON_ID){pressMachineButton(hit.x,hit.y,hit.z);return true;}
-    if(currentBlock===34&&(hit.type===PISTON_ID||hit.type===PISTON_HEAD_ID)) {
-        const at=hit.type===PISTON_ID?[hit.x,hit.y,hit.z]:pistonBaseForHead(hit.x,hit.y,hit.z);
+    if(currentBlock===34&&(isPistonType(hit.type)||hit.type===PISTON_HEAD_ID)) {
+        const at=isPistonType(hit.type)?[hit.x,hit.y,hit.z]:pistonBaseForHead(hit.x,hit.y,hit.z);
         if(at)openPistonPanel(...at);return true;
     }
     if(MACHINE_ITEMS[currentBlock]) {
@@ -161,12 +161,12 @@ function openPistonPanel(x,y,z) {
     const row=document.createElement('div');row.className='home-row';row.setAttribute('role','group');row.setAttribute('aria-label','Piston mode');content.appendChild(row);
     for(const [mode,label] of [['auto','Auto'],['door','Door'],['cannon','TNT Cannon'],['cycle','Cycle']]) {
         const b=document.createElement('button');b.textContent=label;b.setAttribute('aria-pressed',String((pistonModes.get(key)||'auto')===mode));
-        b.onclick=()=>{if(getBlock(x,y,z)!==PISTON_ID||!canEditPasswordCircuit(x,y,z))return;pistonModes.set(key,mode);pistonPowerEdges.delete(key);queueRoomBlockChange(x,y,z);openPistonPanel(x,y,z);};row.appendChild(b);
+        b.onclick=()=>{if(!isPistonType(getBlock(x,y,z))||!canEditPasswordCircuit(x,y,z))return;pistonModes.set(key,mode);pistonPowerEdges.delete(key);queueRoomBlockChange(x,y,z);openPistonPanel(x,y,z);};row.appendChild(b);
     }
     const rotate=document.createElement('button');rotate.innerHTML='&#x21bb;';rotate.title='Rotate';rotate.setAttribute('aria-label','Rotate');
     rotate.style.cssText='width:44px;height:44px;padding:0;font-size:26px';rotate.disabled=pistonStates.has(key);
     rotate.onclick=()=>{
-        if(getBlock(x,y,z)!==PISTON_ID||pistonStates.has(key)||!canEditPasswordCircuit(x,y,z))return;
+        if(!isPistonType(getBlock(x,y,z))||pistonStates.has(key)||!canEditPasswordCircuit(x,y,z))return;
         const directions=[{x:1,y:0,z:0},{x:0,y:0,z:1},{x:-1,y:0,z:0},{x:0,y:0,z:-1},{x:0,y:1,z:0},{x:0,y:-1,z:0}];
         const old=getStoredPistonDirection(x,y,z),i=directions.findIndex(d=>d.x===old.x&&d.y===old.y&&d.z===old.z);
         pistonDirections.set(key,directions[(i+1)%6]);queueRoomBlockChange(x,y,z);machineRevision++;playSound('stone');
@@ -211,7 +211,7 @@ function movablePistonCell(x,y,z,type) {
 }
 function extendPiston(x,y,z,options={}) {
     if(!thermalAuthority())return false;
-    const key=machineKey(x,y,z);if(pistonStates.has(key)||pistonStates.size>=512||getBlock(x,y,z)!==PISTON_ID)return false;
+    const key=machineKey(x,y,z);if(pistonStates.has(key)||pistonStates.size>=512||!isPistonType(getBlock(x,y,z)))return false;
     const dir=getStoredPistonDirection(x,y,z),front=[x+dir.x,y+dir.y,z+dir.z];
     const pushed=[];
     let cannon=false;
@@ -255,6 +255,10 @@ function extendPiston(x,y,z,options={}) {
 }
 function retractPiston(x,y,z) {
     const key=machineKey(x,y,z),state=pistonStates.get(key);if(!state)return true;
+    if(getBlock(x,y,z)===STICKY_PISTON_ID&&!state.cannon&&!state.pushed.length){
+        const d=state.dir,to=[x+2*d.x,y+2*d.y,z+2*d.z],type=getBlock(...to);
+        if(type&&movablePistonCell(...to,type))state.pushed.push({from:[x+d.x,y+d.y,z+d.z],to,type});
+    }
     const d=state.dir,front=[x+d.x,y+d.y,z+d.z],sources=new Set(state.pushed.map(p=>p.to.join(',')));
     const intact=state.pushed.every(p=>getBlock(...p.to)===p.type&&
         (p.from.join(',')===front.join(',')||sources.has(p.from.join(','))||getBlock(...p.from)===0));
@@ -300,29 +304,47 @@ function tntHitsBlock(pos) {
             for(let z=Math.floor(pos.z+0.05);z<=Math.floor(pos.z+0.95-1e-7);z++)if(isSolid(x,y,z))return true;
     return false;
 }
-function showTNTBlast(at) {
-    spawnExplosionParticles(...at,Math.min(40,Math.max(0,160-explosionParticles.length)));
+function showTNTBlast(at,strength=1) {
+    spawnExplosionParticles(...at,Math.min(120,40+strength*8,Math.max(0,160-explosionParticles.length)));
 }
 function explodeMovingTNT(t) {
     const at=t.mesh.position.toArray().map(Math.round);removeMovingTNT(t);
     detonateAt(at);
 }
 function detonateAt(at) {
-    const [x,y,z]=at;showTNTBlast(at);playSound('explosion');
-    for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++)for(let dz=-2;dz<=2;dz++) {
-        if(dx*dx+dy*dy+dz*dz>6.25)continue;
-        const p=[x+dx,y+dy,z+dz],type=getBlock(...p);
+    const centers=[at],seen=new Set([at.join(',')]);
+    if(getBlock(...at)===TNT_ID)setBlockNoRebuild(...at,0,rebuildQueue);
+    // Resolve the connected charges before editing terrain; every charge participates once.
+    for(let i=0;i<centers.length&&centers.length<64;i++){
+        const [x,y,z]=centers[i];
+        for(const [dx,dy,dz] of HEAT_OFFSETS){
+            const p=[x+dx,y+dy,z+dz],key=p.join(',');
+            if(centers.length<64&&!seen.has(key)&&getBlock(...p)===TNT_ID){seen.add(key);centers.push(p);setBlockNoRebuild(...p,0,rebuildQueue);}
+        }
+        for(const other of [...movingTNT.values()])if(centers.length<64&&!other.launchDelay&&other.mesh.position.distanceTo(new THREE.Vector3(x,y,z))<1.8){
+            const p=other.mesh.position.toArray().map(Math.round);removeMovingTNT(other);if(!seen.has(p.join(','))){seen.add(p.join(','));centers.push(p);}
+        }
+    }
+    const strength=centers.length,radius=Math.min(7,2.5+Math.log2(strength)*.65),cells=new Map();
+    for(const center of centers)for(let dx=-Math.ceil(radius);dx<=Math.ceil(radius);dx++)for(let dy=-Math.ceil(radius);dy<=Math.ceil(radius);dy++)for(let dz=-Math.ceil(radius);dz<=Math.ceil(radius);dz++){
+        if(dx*dx+dy*dy+dz*dz>radius*radius)continue;
+        const p=[center[0]+dx,center[1]+dy,center[2]+dz];cells.set(p.join(','),p);
+    }
+    for(const p of cells.values()){
+        const type=getBlock(...p);
         if(type===TNT_ID)primeTNT(...p);
         else if(type&&type!==OBSIDIAN_ID&&type!==BARRIER_ID)setBlockNoRebuild(...p,0,rebuildQueue);
     }
-    for(const m of [...villagers,...animals,...zombies,...creepers,...endermen])if(m.mesh.position.distanceTo(new THREE.Vector3(x,y,z))<3)
-        damageMob(m,4,'explosion');
-    if(camera.position.distanceTo(new THREE.Vector3(x,y,z))<3)takeDamage(4);
-    broadcastMachinePacket({type:'machine-blast',at});
+    showTNTBlast(at,strength);playSound('explosion');
+    const near=p=>centers.some(c=>p.distanceTo(new THREE.Vector3(...c))<radius+.5);
+    for(const m of [...villagers,...animals,...zombies,...creepers,...endermen,...adventureMobs])if(near(m.mesh.position))damageMob(m,4+Math.log2(strength),'explosion');
+    if(near(camera.position))takeDamage(4+Math.log2(strength));
+    broadcastMachinePacket({type:'machine-blast',at,strength});
 }
 function tickMovingTNT(delta) {
     const dt=Math.min(delta,0.1);
     for(const t of [...movingTNT.values()]) {
+        if(!movingTNT.has(t.id))continue;
         if(!thermalAuthority()) {
             t.mesh.position.lerp(t.remoteTarget,1-Math.exp(-20*dt));
         } else {
@@ -372,7 +394,7 @@ function tickMovingTNT(delta) {
 
 function updatePistonVisuals(delta) {
     for(const [key,type] of machineCells) {
-        if(type!==PISTON_ID)continue;
+        if(!isPistonType(type))continue;
         const at=key.split(',').map(Number);
         if(!nearThermalPlayer(...at))continue;
         let m=pistonVisuals.get(key);
@@ -381,6 +403,7 @@ function updatePistonVisuals(delta) {
             m.userData.rod=addModelBox(m,0.22,0.22,1,0xaab4bc,0,0,0.5);
             m.userData.plate=addModelBox(m,0.92,0.92,0.16,0xbe995f,0,0,0.5);
             for(const x of [-0.32,0.32])for(const y of [-0.32,0.32])addModelBox(m.userData.plate,0.09,0.09,0.03,0xd8dfe3,x,y,0.095);
+            if(type===STICKY_PISTON_ID)m.userData.slime=addModelBox(m.userData.plate,.88,.88,.035,0x8bc969,0,0,.11);
             scene.add(m);pistonVisuals.set(key,m);
         }
         const dir=getStoredPistonDirection(...at),state=pistonStates.get(key);
@@ -391,7 +414,7 @@ function updatePistonVisuals(delta) {
         m.userData.plate.position.z=0.42+extension*0.5;
         m.userData.rod.scale.z=Math.max(0.01,extension*0.5);m.userData.rod.position.z=0.42+extension*0.25;
     }
-    for(const [key,m] of pistonVisuals)if(getBlock(...key.split(',').map(Number))!==PISTON_ID||!nearThermalPlayer(...key.split(',').map(Number))) {
+    for(const [key,m] of pistonVisuals)if(!isPistonType(getBlock(...key.split(',').map(Number)))||!nearThermalPlayer(...key.split(',').map(Number))) {
         disposeModModel(m);pistonVisuals.delete(key);
     }
 }
@@ -424,7 +447,7 @@ function updateCircuitVisuals() {
     rebuildCircuitPower();
     for(const [key,type] of machineCells)if(MACHINE_ITEMS[type]) {
         const at=key.split(',').map(Number);if(!nearThermalPlayer(...at))continue;
-        const links=type===REDSTONE_DUST_ID?wireNeighbors(...at).concat(redstoneNeighbors(...at).filter(n=>[26,27,30,31,53,52,BUTTON_ID,...HOME_POWER_ITEMS].includes(getBlock(n.x,n.y,n.z))))
+        const links=type===REDSTONE_DUST_ID?wireNeighbors(...at).concat(redstoneNeighbors(...at).filter(n=>[26,27,30,31,53,STICKY_PISTON_ID,52,BUTTON_ID,...HOME_POWER_ITEMS].includes(getBlock(n.x,n.y,n.z))))
             .map(n=>[n.x-at[0],n.y-at[1],n.z-at[2]]):[];
         const powered=type===REDSTONE_DUST_ID?poweredWireCells.has(key):type===PASSWORD_LOCK_ID?(passwordLocks.get(key)?.remaining||0)>0:(buttonTimers.get(key)||0)>0;
         const face=passwordLocks.get(key)?.face||buttonFaces.get(key)||{x:0,y:1,z:0};
@@ -471,7 +494,7 @@ function tickRedstoneMachines(delta) {
             }
         }
         // Run pistons before unsupported TNT, so stacked ammunition can be armed as a group.
-        for(const [key,type] of [...machineCells])if(type===PISTON_ID) {
+        for(const [key,type] of [...machineCells])if(isPistonType(type)) {
             const at=key.split(',').map(Number);if(!nearThermalPlayer(...at))continue;
             const power=machinePowered(...at),state=pistonStates.get(key),mode=resolvedPistonMode(key,at);
             const wasPowered=pistonPowerEdges.get(key)||false;pistonPowerEdges.set(key,power);
@@ -537,16 +560,16 @@ function validPistonState(key,state) {
 }
 function restoreRedstoneMachines(data={}) {
     clearRedstoneMachines();
-    for(const [key,type] of worldMap)if([21,28,30,31,52,53,145,146,147,148].includes(type)&&validMachineCell(key.split(',').map(Number)))machineCells.set(key,type);
+    for(const [key,type] of worldMap)if([21,28,30,31,52,53,145,146,147,148,STICKY_PISTON_ID].includes(type)&&validMachineCell(key.split(',').map(Number)))machineCells.set(key,type);
     for(const key of (data.hidden||[]).slice(0,8192))if(typeof key==='string'&&validMachineCell(key.split(',').map(Number))&&HIDDEN_BLOCKS[getBlock(...key.split(',').map(Number))])hiddenRedstone.add(key);
-    for(const [key,d] of (data.directions||[]).slice(0,4096))if(machineCells.get(key)===PISTON_ID&&validPistonDirection(d))pistonDirections.set(key,d);
-    for(const [key,s] of (data.pistons||[]).slice(0,512))if(machineCells.get(key)===PISTON_ID&&validPistonState(key,s))pistonStates.set(key,s);
-    for(const [key,mode] of (data.modes||[]).slice(0,4096))if(machineCells.get(key)===PISTON_ID&&PISTON_MODES.includes(mode))pistonModes.set(key,mode);
-    for(const [key,time] of (data.doorTimers||[]).slice(0,4096))if(machineCells.get(key)===PISTON_ID&&Number.isFinite(time)&&time>=0&&time<=DOOR_OPEN_HOLD)doorOpenTimers.set(key,time);
+    for(const [key,d] of (data.directions||[]).slice(0,4096))if(isPistonType(machineCells.get(key))&&validPistonDirection(d))pistonDirections.set(key,d);
+    for(const [key,s] of (data.pistons||[]).slice(0,512))if(isPistonType(machineCells.get(key))&&validPistonState(key,s))pistonStates.set(key,s);
+    for(const [key,mode] of (data.modes||[]).slice(0,4096))if(isPistonType(machineCells.get(key))&&PISTON_MODES.includes(mode))pistonModes.set(key,mode);
+    for(const [key,time] of (data.doorTimers||[]).slice(0,4096))if(isPistonType(machineCells.get(key))&&Number.isFinite(time)&&time>=0&&time<=DOOR_OPEN_HOLD)doorOpenTimers.set(key,time);
     restorePasswordLocks(data);
     // Older saves used reciprocating pistons only; keep their existing mechanism unchanged.
-    if(!data.modes)for(const [key,type] of machineCells)if(type===PISTON_ID)pistonModes.set(key,'cycle');
-    for(const [key,value] of (data.edges||[]).slice(0,4096))if(machineCells.get(key)===PISTON_ID&&typeof value==='boolean')pistonPowerEdges.set(key,value);
+    if(!data.modes)for(const [key,type] of machineCells)if(isPistonType(type))pistonModes.set(key,'cycle');
+    for(const [key,value] of (data.edges||[]).slice(0,4096))if(isPistonType(machineCells.get(key))&&typeof value==='boolean')pistonPowerEdges.set(key,value);
     for(const [key,time] of (data.buttons||[]).slice(0,4096))if(machineCells.get(key)===BUTTON_ID&&Number.isFinite(time)&&time>0&&time<=1)buttonTimers.set(key,time);
     for(const [key,face] of (data.faces||[]).slice(0,4096))if(machineCells.get(key)===BUTTON_ID&&validPistonDirection(face))buttonFaces.set(key,face);
     for(const t of (data.tnt||[]).slice(0,128))if(validTNT(t)&&!movingTNT.has(t.id))makeMovingTNT(t);
@@ -560,8 +583,8 @@ function machineCellData(x,y,z) {
 function applyMachineCellData(x,y,z,data={}) {
     const key=machineKey(x,y,z);
     if(data.hidden===true&&HIDDEN_BLOCKS[getBlock(x,y,z)])hiddenRedstone.add(key);else hiddenRedstone.delete(key);
-    if(getBlock(x,y,z)===PISTON_ID&&validPistonDirection(data.direction))pistonDirections.set(key,data.direction);
-    if(getBlock(x,y,z)===PISTON_ID&&PISTON_MODES.includes(data.mode)) {
+    if(isPistonType(getBlock(x,y,z))&&validPistonDirection(data.direction))pistonDirections.set(key,data.direction);
+    if(isPistonType(getBlock(x,y,z))&&PISTON_MODES.includes(data.mode)) {
         if(pistonModes.get(key)!==data.mode)pistonPowerEdges.delete(key);
         pistonModes.set(key,data.mode);
     }
@@ -583,7 +606,7 @@ function receiveMachinePacket(p) {
     if(p.dimension!==currentDimension)return;
     if(p.type==='password-locks'){receivePasswordLocks(p);return;}
     if(p.type==='machine-blast') {
-        if(validMachineCell(p.at))showTNTBlast(p.at);return;
+        if(validMachineCell(p.at))showTNTBlast(p.at,Math.max(1,Math.min(64,Number(p.strength)||1)));return;
     }
     if(!Array.isArray(p.tnt)||p.tnt.length>128)return;
     const ids=new Set();

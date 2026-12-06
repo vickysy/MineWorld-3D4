@@ -53,10 +53,14 @@ function syncChestShape(record){
     if(model&&(model.userData.joinSide||0)!==side){disposeModModel(model);furnitureMeshes.delete(record.key);}
     return {...record.data,yaw,joinSide:side};
 }
-function setChestLids(record,open){for(const r of chestMembers(record)){const lid=furnitureMeshes.get(r.key)?.userData.chestLid;if(lid)lid.rotation.x=open?-.85:0;}}
+function setChestLids(record,open){for(const r of chestMembers(record)){const lid=(r.micro?miniatureModels:furnitureMeshes).get(r.key)?.userData.chestLid;if(lid)lid.rotation.x=open?-.85:0;}}
 function chestNeighbors(x,y,z){return [[-1,0],[1,0],[0,-1],[0,1]].map(([a,b])=>furnitureRecord(x+a,y,z+b)).filter(r=>r?.id===CHEST_ID);}
 function chestMembers(record){
     if(!record||record.id!==CHEST_ID)return [];
+    if(record.micro){
+        const neighbors=r=>[[-1,0],[1,0],[0,-1],[0,1]].map(([x,z])=>miniatureNeighbor(r,x,0,z)).filter(n=>n?.id===CHEST_ID);
+        const n=neighbors(record);return n.length===1&&neighbors(n[0]).length===1?[record,n[0]].sort((a,b)=>a.x-b.x||a.z-b.z):[record];
+    }
     const neighbors=chestNeighbors(record.x,record.y,record.z);
     return (neighbors.length===1&&chestNeighbors(neighbors[0].x,record.y,neighbors[0].z).length===1?[record,neighbors[0]]:[record]).sort((a,b)=>a.x-b.x||a.z-b.z);
 }
@@ -71,7 +75,7 @@ function chestSlots(data){
         const s=data.chestSlots[i];return s&&Number.isSafeInteger(s.id)&&getBlockName(s.id)&&Number.isInteger(s.count)&&s.count>0?{id:s.id,count:Math.min(64,s.count)}:null;
     });return data.chestSlots;
 }
-function chestChanged(record){queueRoomBlockChange(record.x,record.y,record.z);if(furnitureFocus)refreshChestPanel();}
+function chestChanged(record){homeChanged(record);if(furnitureFocus)refreshChestPanel();}
 function chestTransfer(record,index,action,id,count){
     if(!record||record.id!==CHEST_ID||!Number.isSafeInteger(id)||!Number.isInteger(index)||index<0||index>=32||!Number.isInteger(count)||count<1||count>64)return 0;
     const slots=chestSlots(record.data),slot=slots[index];let moved=0;
@@ -85,7 +89,7 @@ function requestChestTransfer(record,index,action,id,count){
     if(!Number.isInteger(count)||count<1||count>64||!getBlockName(id))return;
     if(action==='store'&&!isCreativeMode())count=Math.min(count,playerInventory[id]||0);
     if(!count)return;
-    if(multiplayerRoom?.role==='guest'){
+    if(multiplayerRoom?.role==='guest'&&!record.micro){
         if(!multiplayerRoom.lockAuthenticated){showToast('Waiting for room identity verification.');return;}
         if(chestPending.size){showToast('Waiting for chest transfer. Rejoin the original room after a disconnect.');return;}
         const request=++chestRequestNumber,paid=action==='store'&&!isCreativeMode()?count:0;
@@ -140,6 +144,7 @@ function retryChestTransfers(r){
     }
 }
 function refreshChestPanel(){
+    const tiny=miniatureRecords.get(furnitureFocus);if(tiny?.id===CHEST_ID&&!document.getElementById('home-panel').hidden){renderChestPanel(tiny);return;}
     if(!furnitureFocus?.startsWith(currentDimension+'|'))return;
     const record=furnitureFocus&&furnitureRecord(...furnitureFocus.split('|')[1].split(',').map(Number));
     if(record?.id===CHEST_ID&&!document.getElementById('home-panel').hidden)renderChestPanel(record);
@@ -261,9 +266,10 @@ function initTreasureWorld(){
     }
     cube.dispose();preview.dispose();
 }
-function furnaceInReach(at){return Array.isArray(at)&&at.length===3&&getBlock(...at)===13&&camera.position.distanceTo(new THREE.Vector3(...at))<=6;}
-function furnaceHasHeat(at){return [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].some(d=>getBlock(at[0]+d[0],at[1]+d[1],at[2]+d[2])===16);}
+function furnaceInReach(at){if(at?.level)return getMicroType(at)===13&&camera.position.distanceTo(miniatureCenter(at))<=6*microCellSize(at);return Array.isArray(at)&&at.length===3&&getBlock(...at)===13&&camera.position.distanceTo(new THREE.Vector3(...at))<=6;}
+function furnaceHasHeat(at){return HEAT_OFFSETS.some(d=>at?.level?getMicroType(offsetMicroCell(at,...d))===16:getBlock(at[0]+d[0],at[1]+d[1],at[2]+d[2])===16);}
 function nearbyFurnace(){
+    if(isTinyMode()){const r=[...miniatureRecords.values()].find(r=>r.dimension===currentDimension&&r.id===13&&furnaceInReach(r.cell));if(r)return r.cell;}
     const p=camera.position;let best=null,distance=36;
     for(let x=Math.round(p.x)-5;x<=Math.round(p.x)+5;x++)for(let y=Math.round(p.y)-5;y<=Math.round(p.y)+4;y++)for(let z=Math.round(p.z)-5;z<=Math.round(p.z)+5;z++){
         const d=(x-p.x)**2+(y-p.y)**2+(z-p.z)**2;if(d<=distance&&getBlock(x,y,z)===13){best=[x,y,z];distance=d;}
@@ -277,6 +283,8 @@ function smeltOreAt(at,ore,quantity=1){
 }
 function addFurnaceTorch(at){
     if(!furnaceInReach(at)||!hasInventoryItem(16))return false;
+    if(at?.level){for(const d of HEAT_OFFSETS){const c=offsetMicroCell(at,...d);if(getMicroType(c)||microCellTouchesPlayer(c))continue;
+        if(!consumeInventoryItem(16))return false;miniatureWrite(c,16);syncMiniatureModel(miniatureRegister(c,16,{id:16}));updateHotbarUI();updateInventoryCounts();return true;}return false;}
     for(const d of [[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]]){
         const p=at.map((v,i)=>v+d[i]);if(getBlock(...p)!==0||!isSolid(p[0],p[1]-1,p[2]))continue;
         const radius=getPlayerRadius();if(Math.abs(p[0]-camera.position.x)<.5+radius&&Math.abs(p[2]-camera.position.z)<.5+radius&&p[1]+.5>camera.position.y-getPlayerHeight()&&p[1]-.5<camera.position.y+.15*playerScale)continue;

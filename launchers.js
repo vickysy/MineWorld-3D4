@@ -53,14 +53,33 @@ function validLauncherTarget(record,target,port) {
         Math.hypot(target[0]-record.x,target[1]-record.y,target[2]-record.z)<=512;
 }
 
-function createNuclearMissile(from,target,port,elapsed=0) {
+function createNuclearMissile(from,target,port,elapsed=0,drop=false) {
     const mesh=new THREE.Group();
     addModelBox(mesh,0.2,0.65,0.2,0xe2e6e8,0,0,0);
     addModelBox(mesh,0.14,0.2,0.14,0xc66051,0,0.42,0);
     for(const x of [-0.15,0.15])addModelBox(mesh,0.12,0.18,0.28,0x5d727b,x,-0.24,0);
     const flame=addModelBox(mesh,0.12,0.3,0.12,0xffbd55,0,-0.48,0);flame.material.emissive.setHex(0xe86916);
     mesh.position.fromArray(from);scene.add(mesh);
-    nuclearMissiles.push({from,target,port,elapsed,duration:Math.max(3,Math.min(8,new THREE.Vector3(...from).distanceTo(new THREE.Vector3(...target))/30)),mesh});
+    nuclearMissiles.push({from,target,port,elapsed,drop,duration:drop?3:Math.max(4,Math.min(9,new THREE.Vector3(...from).distanceTo(new THREE.Vector3(...target))/25)),mesh});
+}
+
+function nuclearFlightPoint(shot,t) {
+    const a=new THREE.Vector3(...shot.from),b=new THREE.Vector3(...shot.target);
+    if(shot.drop)return a.lerp(b,t*t);
+    const height=Math.max(a.y,b.y)+Math.min(70,24+a.distanceTo(b)*.2);
+    if(t<.2)return a.lerp(new THREE.Vector3(a.x,height,a.z),t/.2);
+    if(t<.65)return new THREE.Vector3(a.x,height,a.z).lerp(new THREE.Vector3(b.x,height,b.z),(t-.2)/.45);
+    return new THREE.Vector3(b.x,height,b.z).lerp(b,Math.pow((t-.65)/.35,2));
+}
+
+function dropNuclearBomb(x,y,z) {
+    if(!thermalAuthority())return requestRoomThermal('nuke',[x,y,z]);
+    if(getBlock(x,y,z)!==NUKE_ID||nuclearMissiles.length>=8)return false;
+    const target=[x,y,z],top=chunkMaxY.get(`${Math.floor(x/CHUNK_SIZE)},${Math.floor(z/CHUNK_SIZE)}`)||y;
+    const from=[x,Math.max(y,getSurfaceHeight(x,z),top)+40,z];
+    setBlock(x,y,z,0);createNuclearMissile(from,target,0,0,true);
+    broadcastLauncherPacket({type:'launcher-shot',from,target,port:0,drop:true,dimension:currentDimension});
+    return true;
 }
 
 function launchNuclearMissile(record,target,port,confirmed=false) {
@@ -91,13 +110,12 @@ function updateNuclearMissiles(delta) {
     if(launcherMapRefresh){if(!launcherMapRefresh.map.isConnected)launcherMapRefresh=null;else if(Date.now()-launcherMapRefresh.time>1000){launcherMapRefresh.time=Date.now();launcherMapRefresh.draw();}}
     for(let i=nuclearMissiles.length-1;i>=0;i--) {
         const shot=nuclearMissiles[i],previousTime=Math.min(1,shot.elapsed/shot.duration);shot.elapsed+=delta;
-        const t=Math.min(1,shot.elapsed/shot.duration),a=new THREE.Vector3(...shot.from),b=new THREE.Vector3(...shot.target),arc=Math.min(70,20+a.distanceTo(b)*0.2);
-        const p=a.clone().lerp(b,t);p.y+=Math.sin(t*Math.PI)*arc;shot.mesh.position.copy(p);
-        const direction=b.clone().sub(a);direction.y+=Math.cos(t*Math.PI)*Math.PI*arc;
+        const t=Math.min(1,shot.elapsed/shot.duration),p=nuclearFlightPoint(shot,t);shot.mesh.position.copy(p);
+        const direction=nuclearFlightPoint(shot,Math.min(1,t+.001)).sub(nuclearFlightPoint(shot,Math.max(0,t-.001)));
         shot.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());
         // Sweep the curved path, including on slow frames and after restoring a missile.
-        const sample=u=>{const q=a.clone().lerp(b,u);q.y+=Math.sin(u*Math.PI)*arc;return q;};
-        const steps=Math.max(1,Math.ceil((t-previousTime)*(a.distanceTo(b)+Math.PI*arc)/2));
+        const sample=u=>nuclearFlightPoint(shot,u);
+        const steps=Math.max(1,Math.ceil((t-previousTime)*1024));
         let prev=sample(previousTime),impact=null;
         for(let j=1;j<=steps&&!impact;j++){
             const end=sample(previousTime+(t-previousTime)*j/steps),segment=end.clone().sub(prev);
@@ -116,8 +134,8 @@ function updateNuclearMissiles(delta) {
 }
 
 function clearNuclearMissiles() {for(const shot of nuclearMissiles)disposeModModel(shot.mesh);nuclearMissiles.length=0;}
-function saveNuclearMissiles() {return nuclearMissiles.map(({from,target,port,elapsed})=>({from,target,port,elapsed}));}
-function restoreNuclearMissiles(list=[]) {clearNuclearMissiles();for(const s of list.slice(0,8))createNuclearMissile(s.from,s.target,s.port,s.elapsed);}
+function saveNuclearMissiles() {return nuclearMissiles.map(({from,target,port,elapsed,drop})=>({from,target,port,elapsed,drop}));}
+function restoreNuclearMissiles(list=[]) {clearNuclearMissiles();for(const s of list.slice(0,8))createNuclearMissile(s.from,s.target,s.port,s.elapsed,s.drop===true);}
 
 function openLauncherTablet(content,button) {
     const launchers=nuclearLaunchers();

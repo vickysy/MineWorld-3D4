@@ -57,7 +57,7 @@ function restoreSurveillanceNumber(value) {
 }
 
 function securityCameras() {
-    const result=[];
+    const result=[...miniatureRecords.values()].filter(r=>r.dimension===currentDimension&&r.id===SECURITY_CAMERA_ID);
     for(const [key,data] of furnitureData) {
         if(data.id!==SECURITY_CAMERA_ID||!key.startsWith(currentDimension+'|'))continue;
         const [x,y,z]=key.split('|')[1].split(',').map(Number);
@@ -105,8 +105,8 @@ function updateSurveillance(now=performance.now()) {
     updateSecurityCameraMovement();
     const w=surveillanceWatch;if(!w)return;
     const r=w.record;
-    if(!w.canvas.isConnected||document.getElementById('home-panel').hidden||!r.key.startsWith(currentDimension+'|')){stopSurveillance();return;}
-    if(getBlock(r.x,r.y,r.z)!==SECURITY_CAMERA_ID||r.data.on===false) {
+    if(!w.canvas.isConnected||document.getElementById('home-panel').hidden||(r.micro?r.dimension!==currentDimension:!r.key.startsWith(currentDimension+'|'))){stopSurveillance();return;}
+    if((r.micro?getMicroType(r.cell):getBlock(r.x,r.y,r.z))!==SECURITY_CAMERA_ID||r.data.on===false) {
         w.ctx.fillStyle='#11191d';w.ctx.fillRect(0,0,w.canvas.width,w.canvas.height);
         w.status.textContent='OFFLINE';stopSurveillance();return;
     }
@@ -116,9 +116,11 @@ function updateSurveillance(now=performance.now()) {
     w.status.textContent=missing.length?`Loading ${25-missing.length} / 25`:'LIVE';
     const yaw=(r.data.yaw||0)+cameraPanDegrees(r.data)*Math.PI/180,pitch=(r.data.pitch??-12)*Math.PI/180;
     const forward=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
-    w.view.position.set(r.x,r.y+0.1,r.z);w.view.position.addScaledVector(forward,0.44);w.view.lookAt(w.view.position.clone().add(forward));
+    const scale=r.micro?microCellSize(r.cell):1;
+    w.view.near=.01*scale;w.view.updateProjectionMatrix();
+    w.view.position.set(r.x,r.y+0.1*scale,r.z);w.view.position.addScaledVector(forward,0.44*scale);w.view.lookAt(w.view.position.clone().add(forward));
     w.view.updateMatrixWorld(true);
-    const hidden=[heldItemGroup,localPlayerModel,microTarget,furnitureMeshes.get(r.key)].filter(Boolean).map(m=>[m,m.visible]);
+    const hidden=[heldItemGroup,localPlayerModel,microTarget,(r.micro?miniatureModels:furnitureMeshes).get(r.key)].filter(Boolean).map(m=>[m,m.visible]);
     const target=renderer.getRenderTarget(),fog=scene.fog,shadow=renderer.shadowMap.autoUpdate;
     try {
         surveillanceRendering=true;
@@ -141,15 +143,15 @@ function openSecurityCameraPanel(record,content,button) {
     const data=record.data;
     const title=document.createElement('strong');title.textContent=`Camera ${ensureSecurityCameraNumber(data)}`;content.appendChild(title);
     const label=document.createElement('label'),power=document.createElement('input');power.type='checkbox';power.checked=data.on!==false;
-    power.onchange=()=>{data.on=power.checked;queueRoomBlockChange(record.x,record.y,record.z);};label.append(power,document.createTextNode(' Power'));content.appendChild(label);
+    power.onchange=()=>{data.on=power.checked;homeChanged(record);};label.append(power,document.createTextNode(' Power'));content.appendChild(label);
     const direction=document.createElement('select');direction.setAttribute('aria-label','Direction');
     for(const [name,value] of [['South',0],['East',90],['North',180],['West',270]]){const o=document.createElement('option');o.textContent=name;o.value=value;direction.appendChild(o);}
     direction.value=((Math.round((data.yaw||0)*180/Math.PI)%360)+360)%360;
-    direction.onchange=()=>{data.yaw=Number(direction.value)*Math.PI/180;syncFurnitureMeshes();queueRoomBlockChange(record.x,record.y,record.z);};
+    direction.onchange=()=>{data.yaw=Number(direction.value)*Math.PI/180;syncFurnitureMeshes();homeChanged(record);};
     const directionLabel=document.createElement('label');directionLabel.textContent='Direction';directionLabel.appendChild(direction);content.appendChild(directionLabel);
     const tiltLabel=document.createElement('label'),tilt=document.createElement('input'),value=document.createElement('output');
     tilt.type='range';tilt.min=-80;tilt.max=60;tilt.step=1;tilt.value=data.pitch??-12;tilt.setAttribute('aria-label','Tilt');
-    tilt.oninput=()=>{data.pitch=Number(tilt.value);value.textContent=`${data.pitch} degrees`;syncFurnitureMeshes();queueRoomBlockChange(record.x,record.y,record.z);};value.textContent=`${tilt.value} degrees`;
+    tilt.oninput=()=>{data.pitch=Number(tilt.value);value.textContent=`${data.pitch} degrees`;syncFurnitureMeshes();homeChanged(record);};value.textContent=`${tilt.value} degrees`;
     tiltLabel.append(document.createTextNode('Tilt '),tilt,value);content.appendChild(tiltLabel);
     appendCameraPanControls(record,content);
 }
@@ -199,7 +201,7 @@ function appendCameraPanControls(record,parent) {
     slider.type='range';slider.min=-90;slider.max=90;slider.step=1;slider.value=cameraPanDegrees(record.data);slider.setAttribute('aria-label','Camera Pan');slider.style.maxWidth='100%';
     value.dataset.cameraPan=record.key;value.textContent=`${Math.round(Number(slider.value))} degrees`;
     const scanLabel=document.createElement('label'),scan=document.createElement('input');scan.type='checkbox';scan.checked=!!record.data.scan;scan.setAttribute('aria-label','Auto Scan');
-    const changed=()=>{queueRoomBlockChange(record.x,record.y,record.z);updateSecurityCameraMovement();if(surveillanceWatch)surveillanceWatch.nextFrame=0;};
+    const changed=()=>{homeChanged(record);updateSecurityCameraMovement();if(surveillanceWatch)surveillanceWatch.nextFrame=0;};
     slider.oninput=()=>{record.data.pan=Number(slider.value);record.data.scan=false;scan.checked=false;changed();};
     scan.onchange=()=>{record.data.pan=cameraPanDegrees(record.data);record.data.scan=scan.checked;record.data.scanStarted=Date.now();record.data.scanPhase=(record.data.pan+90)/180;changed();};
     row.append(document.createTextNode('Pan '),slider,value);scanLabel.append(scan,document.createTextNode(' Auto Scan'));parent.append(row,scanLabel);
@@ -210,6 +212,6 @@ function updateSecurityCameraMovement() {
         const data=furnitureData.get(key);if(data)model.userData.securityHead.rotation.y=cameraPanDegrees(data)*Math.PI/180;
     }
     for(const output of document.querySelectorAll('[data-camera-pan]')) {
-        const data=furnitureData.get(output.dataset.cameraPan);if(data){const pan=Math.round(cameraPanDegrees(data));output.textContent=`${pan} degrees`;if(data.scan)output.parentElement.querySelector('input[type=range]').value=pan;}
+        const data=furnitureData.get(output.dataset.cameraPan)||miniatureRecords.get(output.dataset.cameraPan)?.data;if(data){const pan=Math.round(cameraPanDegrees(data));output.textContent=`${pan} degrees`;if(data.scan)output.parentElement.querySelector('input[type=range]').value=pan;}
     }
 }

@@ -249,11 +249,12 @@ function travelThroughPortal(next) {
 }
 
 function saveWorldExpansion() {
-    return {outdoors:saveOutdoors(),ecology:saveEcology(),construction:saveConstruction(),thermal:saveThermalWorld(),nextSecurityCameraNumber,city:saveHomeCity(),flood:worldFloodHeight,water:Array.from(waterAmounts),portals:Array.from(activePortals),dimensions:Array.from(dimensionWorlds),furniture:Array.from(furnitureData),
+    return {miniatures:saveMiniatures(),outdoors:saveOutdoors(),ecology:saveEcology(),construction:saveConstruction(),thermal:saveThermalWorld(),nextSecurityCameraNumber,city:saveHomeCity(),flood:worldFloodHeight,water:Array.from(waterAmounts),portals:Array.from(activePortals),dimensions:Array.from(dimensionWorlds),furniture:Array.from(furnitureData),
         endermen:endermen.filter(m=>!m.dying).map(m=>({x:m.mesh.position.x,y:m.mesh.position.y,z:m.mesh.position.z,eggId:m.eggId,hp:m.hp}))};
 }
 
 function clearExpansionWorld() {
+    clearMiniatures();
     clearWildlifeCompanions();
     clearAnimalLeadVisuals();
     clearAdventureMobs();
@@ -274,6 +275,7 @@ function clearExpansionWorld() {
 }
 
 function restoreWorldExpansion(data={}) {
+    restoreMiniatures(data.miniatures);
     restoreOutdoors(data.outdoors);
     restoreEcology(data.ecology);
     restoreConstruction(data.construction);
@@ -490,6 +492,9 @@ function syncFurnitureMeshes() {
 }
 
 function furnitureRecord(x,y,z) {
+    if(![x,y,z].every(Number.isInteger)){
+        for(const r of miniatureRecords.values())if(r.dimension===currentDimension&&r.x===x&&r.y===y&&r.z===z&&HOME_ITEMS[r.id])return r;
+    }
     if(getBlock(x,y,z)===FURNITURE_PART_ID) {
         const owner=Array.from(furnitureData).find(([k,d])=>k.startsWith(currentDimension+'|')&&d.parts?.some(p=>p[0]===x&&p[1]===y&&p[2]===z));
         if(owner) [x,y,z]=owner[0].split('|')[1].split(',').map(Number);
@@ -503,6 +508,7 @@ function furnitureRecord(x,y,z) {
 
 function closeFurniturePanel(resume=true) {
     stopSurveillance();
+    const tiny=miniatureRecords.get(furnitureFocus);if(tiny?.id===CHEST_ID)setChestLids(tiny,false);
     if(furnitureFocus?.startsWith(currentDimension+'|')){const record=furnitureRecord(...furnitureFocus.split('|')[1].split(',').map(Number));if(record?.id===CHEST_ID)setChestLids(record,false);}
     furnitureFocus=null;
     const panel=document.getElementById('home-panel');if(panel) panel.hidden=true;
@@ -528,7 +534,7 @@ function openFurniturePanel(record) {
     } else if([COMPUTER_ID,94,96,SURVEILLANCE_TABLET_ID].includes(record.id)) {
         openSurveillanceComputer(record,content,button);
     } else if(record.id===FRIDGE_ID) {
-        button(record.data.open?'Close Door':'Open Door',()=>{record.data.open=!record.data.open;queueRoomBlockChange(record.x,record.y,record.z);openFurniturePanel(record);});
+        button(record.data.open?'Close Door':'Open Door',()=>{record.data.open=!record.data.open;homeChanged(record);openFurniturePanel(record);});
         for(const id of [39,40,...Object.keys(KITCHEN_FOOD).map(Number)]) {
             const row=document.createElement('div');row.className='home-row';content.appendChild(row);
             const label=document.createElement('span');label.textContent=`${getBlockName(id)}: ${data.food?.[id]||0} / 64`;row.appendChild(label);
@@ -561,6 +567,10 @@ function openFurniturePanel(record) {
 
 function sitInChair(record) {
     if(ridingHorse){showToast('Dismount before sitting.');return;}
+    if(record.micro){
+        const s=microCellSize(record.cell);if(Math.abs(playerScale-s)>s*.01||activeMech||drivingCar)return;
+        seatedAt={key:record.key,returnPosition:camera.position.clone()};resetPlayerFlight();camera.position.set(record.x,record.y+s,record.z);return;
+    }
     if(activeMech || playerScale!==1 || drivingCar) {showToast('Return to normal player size to sit.');return;}
     const eye=new THREE.Vector3(record.x,record.y+1,record.z);
     const headType=getBlock(Math.round(eye.x),Math.round(eye.y+0.2),Math.round(eye.z));
@@ -653,6 +663,9 @@ function handleExpansionClick(e) {
         }
     }
     const record=furnitureRecord(hit.x,hit.y,hit.z);
+    if(record?.id===SHOWER_ID&&!e.shiftKey&&!isToolItem(currentBlock)){
+        record.data.on=!record.data.on;homeChanged(record);playSound('click');return true;
+    }
     const usableHome=record && ([COMPUTER_ID,94,96,SECURITY_CAMERA_ID,SURVEILLANCE_TABLET_ID,NUCLEAR_LAUNCHER_ID,85,86,89,91,104,105,106,SHOWER_ID,SHOWER_DOOR_ID,BOOKSHELF_ID].includes(record.id)||KITCHEN_FOOD[record.id]||record.id===119&&record.data.foodItem);
     const joiningGlass=[112,SHOWER_DOOR_ID].includes(currentBlock);
     if(record && !e.shiftKey && !isToolItem(currentBlock) && (!HOME_ITEMS[currentBlock] || usableHome&&!joiningGlass)) {
@@ -760,6 +773,7 @@ function initWorldExpansion() {
 
 function updateWorldExpansion(delta) {
     if(!expansionReady || !isGameStarted) return;
+    updateMiniatureWorld(delta);
     updateThermalWorld(delta);
     updateEndermen(delta);tickCommandJob();updateHomeCity(delta);
     matWater.map.offset.x=(matWater.map.offset.x+delta*0.025)%1;

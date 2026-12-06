@@ -254,7 +254,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         await live.goto(pathToFileURL(path.resolve(__dirname,'../game3d.html')).href);
         await live.getByRole('button',{name:'Creative',exact:true}).click();
         await live.getByRole('button',{name:'Start Game',exact:true}).click();
-        await live.waitForFunction(()=>isGameStarted && chunkMeshes.size>=9);
+        await live.waitForFunction(()=>isGameStarted && !worldLoading && chunkMeshes.size>=9);
         await live.evaluate(()=>{
             controls.isLocked=true;
             drinkShrinkPotion();

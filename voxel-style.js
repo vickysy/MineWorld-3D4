@@ -14,7 +14,7 @@ function pixelPattern(key,colors,draw){
 }
 function classicBlockTexture(type){
     const dirt=['#806047','#89664b','#75573f','#967257'];
-    if(type==='dirt')return pixelPattern(type,dirt,(r)=>{for(const [x,y] of [[2,4],[11,1],[6,12],[13,9]])r(x,y,2,1,'#8b8881');});
+    if(type==='dirt')return pixelPattern(type,dirt);
     if(type==='grass_top')return pixelPattern(type,['#699449','#729b4e','#648e43','#7aa153']);
     if(type==='grass_side')return pixelPattern(type,dirt,(r,rand)=>{r(0,0,16,2,'#689146');for(let x=0;x<16;x++)r(x,1,1,1+Math.floor(rand()*3),['#699449','#7aa153','#648e43'][x%3]);});
     if(type==='stone')return pixelPattern(type,['#888b85','#8e918b','#94978f','#858882'],(r)=>{for(const [x,y,w] of [[1,3,4],[8,7,5],[3,12,6]]){r(x,y,w,1,'#7b7f79');r(x+1,y+1,w-1,1,'#9b9e96');}});

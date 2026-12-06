@@ -15,8 +15,9 @@ function buildPillager(){
     const nose=skinMaterial('pillager-nose',['#808c86','#85918a'],r=>{r(2,12,4,2,'#5c6b61');r(10,12,4,2,'#5c6b61');});
     skinnedPart(head,.135,.31,.22,nose,0,-.09,.34,'nose');
     skinnedPart(g,.64,.9,.38,cloth,0,.43,0,'body');addModelBox(g,.65,.12,.4,0x342f32,0,.07,0);addModelBox(g,.14,.14,.025,0xb9ad8b,0,.07,.215);
-    for(const x of [-.4,.4]){skinnedPart(g,.2,.66,.22,cloth.clone(),x,.45,.16).rotation.x=-.6;addModelBox(g,.2,.15,.2,0x9d9f96,x,.21,.36);}
-    const bow=buildWeaponModel(CROSSBOW_ID);bow.scale.setScalar(.85);bow.position.set(0,.47,.55);bow.rotation.x=Math.PI/2;g.add(bow);
+    const arms=new THREE.Group();g.add(arms);g.userData.raidArms=arms;
+    for(const x of [-.4,.4]){skinnedPart(arms,.2,.66,.22,cloth.clone(),x,.45,.16).rotation.x=-.6;addModelBox(arms,.2,.15,.2,0x9d9f96,x,.21,.36);}
+    const bow=buildWeaponModel(CROSSBOW_ID);bow.scale.setScalar(.85);bow.position.set(0,.47,.55);bow.rotation.x=Math.PI/2;arms.add(bow);
     jointLeg(g,-.16,.08,0,.23,.58,cloth,'leftLeg');jointLeg(g,.16,.08,0,.23,.58,cloth,'rightLeg');rememberOriginalMaterials(g);return g;
 }
 function buildWarden(){
@@ -208,6 +209,7 @@ function spawnPillagerParty(destination,{home=null,radius=22}={}){
             const m=spawnAdventureMob(PILLAGER_EGG,...positions[i]);if(!m)break;
             m.eggId=null;m.onGround=true;m.party=party;m.partyStep=0;m.partyOffset=[offsets[i][0]-offsets[0][0],offsets[i][1]-offsets[0][1]];m.partyExit=positions[i];m.attackTimer=.8+i*.3;party.members.push(m);
             if(home)m.raid={home:party.home,exit:m.partyExit,time:party.time,target:party.destination,loot:null,leaving:false};
+            m.harvester=!!home&&i<2;
         }
         if(party.members.length===size)return party;
         for(const m of party.members){disposeModModel(m.mesh);adventureMobs.splice(adventureMobs.indexOf(m),1);}
@@ -222,21 +224,27 @@ function updatePillagerParties(delta){
         for(const m of party.members)if(m.raid){m.raid.time=party.time;m.raid.leaving=party.leaving;}
     }
 }
-function guidePillagerParty(mob){
+function guidePillagerParty(mob,delta=0){
     const party=mob.party,p=mob.mesh.position;
-    if(!party.leaving&&party.home&&p.distanceTo(new THREE.Vector3(...party.destination))<1.5&&thermalAuthority()){
+    mob.harvesting=false;
+    if(!party.leaving&&party.home&&mob.harvester&&p.distanceTo(new THREE.Vector3(...party.destination))<1.5&&thermalAuthority()){
         if([WHEAT_RIPE,RICE_RIPE].includes(getBlock(...party.destination))){
-            mob.raid.loot=harvestPlant(...party.destination);
-            if(mob.raid.loot)rememberOriginalMaterials(addModelBox(mob.mesh,.35,.48,.22,0xb99557,0,.52,-.31));
+            mob.harvesting=true;mob.vx=mob.vz=0;mob.harvestTime=(mob.harvestTime||0)+delta;
+            if(mob.harvestTime<.85)return true;
+            mob.raid.loot=harvestPlant(...party.destination);mob.harvesting=false;mob.harvestTime=0;
+            if(mob.raid.loot){rememberOriginalMaterials(addModelBox(mob.mesh,.35,.48,.22,0xb99557,0,.52,-.31));party.leaving=true;}
+        }else{
+            const crop=villageRaidCrop(party.home);
+            if(crop){party.destination=crop;party.route[party.route.length-1]=crop;}else party.leaving=true;
         }
-        party.leaving=true;
     }
     if(mob.raid)mob.raid.leaving=party.leaving;
     const route=party.route||[party.destination];
     if(party.leaving&&mob.partyRetreatStep===undefined)mob.partyRetreatStep=(mob.partyStep||0)-1;
     const index=party.leaving?mob.partyRetreatStep:(mob.partyStep||0);
     const waypoint=route[index]||party.destination,exiting=party.leaving&&index<0;
-    const target=exiting?mob.partyExit:[waypoint[0]+mob.partyOffset[0],waypoint[1],waypoint[2]+mob.partyOffset[1]];
+    const atField=!party.leaving&&index===route.length-1&&mob.harvester;
+    const target=exiting?mob.partyExit:atField?party.destination:[waypoint[0]+mob.partyOffset[0],waypoint[1],waypoint[2]+mob.partyOffset[1]];
     const dx=target[0]-p.x,dz=target[2]-p.z,d=Math.hypot(dx,dz);
     const arrived=d<1.3&&Math.abs(target[1]-p.y)<1.5;
     if(party.time< -30||exiting&&arrived){dropRaidLoot(mob);mob.partyDone=true;return true;}
@@ -260,7 +268,7 @@ function dropRaidLoot(mob){
     spawnDroppedItem(...mob.mesh.position.toArray(),loot.id,loot.count);mob.raid.loot=null;
 }
 function guidePillagerVisit(mob,delta){
-    if(mob.party)return guidePillagerParty(mob);
+    if(mob.party)return guidePillagerParty(mob,delta);
     const raid=mob.raid;if(!raid)return false;
     raid.time-=delta;if(!isNightTime()||gameDifficulty==='peaceful'||raid.time<10)raid.leaving=true;
     if(!raid.target&&!raid.leaving)raid.target=villageRaidCrop(raid.home)||[raid.home.x,raid.home.y+1,raid.home.z];
@@ -302,20 +310,22 @@ function updateAdventureMobs(delta){
             if(d>1.8||!clear){m.vx=dx/Math.max(.1,d)*2.1;m.vz=dz/Math.max(.1,d)*2.1;}
             if(clear&&!m.attackTimer&&d<2.3){takeDamage(4);m.attackTimer=1.5;}
         }else if(!warden){
-            if(m.raid)guidePillagerVisit(m,delta);else if(m.party)guidePillagerParty(m);
+            if(m.raid)guidePillagerVisit(m,delta);else if(m.party)guidePillagerParty(m,delta);
             if(m.raid?.done||m.partyDone){disposeModModel(m.mesh);adventureMobs.splice(i,1);continue;}
             const leaving=m.party?.leaving||m.raid?.leaving;
-            const target=leaving?(m.encounterTarget=null):selectHostileTarget(m,{range:m.raid?18:24,originHeight:.8});
+            const gathering=m.harvester&&m.party&&!leaving&&[WHEAT_RIPE,RICE_RIPE].includes(getBlock(...m.party.destination));
+            const target=leaving||gathering?(m.encounterTarget=null):selectHostileTarget(m,{range:m.raid?18:24,originHeight:.8});
             if(target){
                 m.vx=m.vz=0;const point=encounterTargetPosition(target),tx=point.x-p.x,tz=point.z-p.z,distance=Math.hypot(tx,tz);
                 m.mesh.rotation.y=Math.atan2(tx,tz);
-                if(distance>9)steerEncounterMob(m,tx,tz,1.3,1.98,.42);
+                if(distance>3)steerEncounterMob(m,tx,tz,1.3,1.98,.42);
                 if(distance<18&&!m.attackTimer&&firePillagerArrow(m,target))m.attackTimer=2.3;
             }else if(!m.raid&&!m.party&&gameDifficulty!=='peaceful')wanderEncounterMob(m,delta,.45);
             if(!target&&Math.hypot(m.vx,m.vz)>.05)m.mesh.rotation.y=Math.atan2(m.vx,m.vz);
         }
         const moving=moveWalkingMob(m,delta,warden?3.05:1.98,warden?.95:.42);m.walkTime+=delta*(moving?6:1);
         const step=moving?Math.sin(m.walkTime)*.3:0;m.mesh.userData.leftLeg.rotation.x=step;m.mesh.userData.rightLeg.rotation.x=-step;
+        if(!warden&&m.mesh.userData.raidArms)m.mesh.userData.raidArms.rotation.x=m.harvesting?.35+Math.sin(m.harvestTime*14)*.18:0;
         if(warden){m.mesh.userData.heart.material.emissiveIntensity=.7+Math.sin(m.walkTime*3)*.25;for(const arm of ['leftArm','rightArm'])m.mesh.userData[arm].rotation.x=m.attackTimer>1.1?-.8:step*.5;}
     }
     adventureSpawnTime+=delta;

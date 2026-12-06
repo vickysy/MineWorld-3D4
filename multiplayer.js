@@ -319,7 +319,7 @@ function receiveRoomGuest(r,entry,p) {
     }
     if(p.type==='thermal-request') {
         if(!validRoomThermal(p))return;
-        if(p.action==='nuke'&&getBlock(...p.at)===NUKE_ID)beginNuclearBlast(...p.at);
+        if(p.action==='nuke'&&getBlock(...p.at)===NUKE_ID)igniteNuke(...p.at);
         else if(p.action==='ignite')igniteThermalTarget(...p.at,p.air);
         else if(p.action==='button')pressMachineButton(...p.at);
         return;
@@ -392,7 +392,7 @@ function receiveRoomHost(r,entry,p) {
     } else if(p.type==='launcher-rejected'&&r.worldReady) {
         showToast('Host blocked the launch. Check buildings, confirm the target, and wait for the port to reload.');
     } else if(p.type==='launcher-shot'&&r.worldReady&&p.dimension===currentDimension) {
-        if(nuclearMissiles.length<8&&Array.isArray(p.from)&&p.from.length===3&&p.from.every(n=>Number.isFinite(n)&&Math.abs(n)<=100001)&&validLauncherTarget({x:p.from[0],y:p.from[1],z:p.from[2]},p.target,p.port))createNuclearMissile(p.from,p.target,p.port);
+        if(nuclearMissiles.length<8&&Array.isArray(p.from)&&p.from.length===3&&p.from.every(n=>Number.isFinite(n)&&Math.abs(n)<=100001)&&validLauncherTarget({x:p.from[0],y:p.from[1],z:p.from[2]},p.target,p.port))createNuclearMissile(p.from,p.target,p.port,0,p.drop===true);
     } else if(p.type==='thermal'&&r.worldReady&&validRoomThermal(p)) {
         if(p.action==='nuke')beginNuclearBlast(...p.at,true);
         else if(p.action==='extinguish')burningBlocks.delete(p.at.join(','));
@@ -432,7 +432,7 @@ function updateMultiplayer(now=performance.now()) {
     const cells=[];
     for(const [key,coords] of r.dirty) {
         const id=getBlock(...coords),furniture=furnitureData.get(`${currentDimension}|${key}`);
-        cells.push({cell:[...coords,id],...((id===PISTON_ID||id===BUTTON_ID||HIDDEN_BLOCKS[id])?{machine:machineCellData(...coords)}:{}),...(id===LAVA_ID?{lava:lavaAmount(...coords)}:{}),...(id===24?{water:waterAmount(...coords)}:{}),...(furniture?{furniture}: {})});r.dirty.delete(key);
+        cells.push({cell:[...coords,id],...((isPistonType(id)||id===BUTTON_ID||HIDDEN_BLOCKS[id])?{machine:machineCellData(...coords)}:{}),...(id===LAVA_ID?{lava:lavaAmount(...coords)}:{}),...(id===24?{water:waterAmount(...coords)}:{}),...(furniture?{furniture}: {})});r.dirty.delete(key);
         if(cells.length>=ROOM_PACKET_CELLS)break;
     }
     if(!cells.length)return;

@@ -3,10 +3,10 @@ const CANNON_SHOT_INTERVAL=0.9;
 let lastCannonClick=null;
 
 function cannonAtHit(hit) {
-    if(hit.type===PISTON_ID)return [hit.x,hit.y,hit.z];
+    if(isPistonType(hit.type))return [hit.x,hit.y,hit.z];
     if(hit.type===PISTON_HEAD_ID)return pistonBaseForHead(hit.x,hit.y,hit.z);
     if(hit.type!==TNT_ID)return null;
-    for(const [key,type] of machineCells)if(type===PISTON_ID) {
+    for(const [key,type] of machineCells)if(isPistonType(type)) {
         const at=key.split(',').map(Number),d=getStoredPistonDirection(...at);
         if(hit.x===at[0]+d.x&&hit.z===at[2]+d.z&&hit.y>=at[1]+d.y&&hit.y<at[1]+d.y+16)return at;
     }
@@ -36,7 +36,7 @@ function cannonVelocity(from,target) {
 }
 
 function fireCannon(at,target,single=true,actor=localLockIdentity?.id) {
-    if(!validCannonTarget(at,target)||getBlock(...at)!==PISTON_ID||!canEditPasswordCircuit(...at,actor))return false;
+    if(!validCannonTarget(at,target)||!isPistonType(getBlock(...at))||!canEditPasswordCircuit(...at,actor))return false;
     if(pistonModes.get(at.join(','))!=='cannon')return false;
     const d=getStoredPistonDirection(...at),front=[at[0]+d.x,at[1]+d.y,at[2]+d.z];
     if(getBlock(...front)!==TNT_ID&&![...movingTNT.values()].some(t=>!t.impact&&!t.launchDelay&&

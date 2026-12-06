@@ -10,11 +10,13 @@ function connectedHomeRecipes() {return [{ing:{83:4},out:149,count:1},{ing:{28:1
     {ing:{82:2,4:1},out:152,count:1},{ing:{28:1,36:2},out:153,count:1}];}
 
 function nearbyHome(ids,position=camera.position,radius=12) {
-    return [...furnitureData].filter(([key,d])=>key.startsWith(currentDimension+'|')&&ids.includes(d.id)).map(([key,data])=>{
+    const mini=position.micro?microCellSize(position.cell):isTinyMode()?playerScale:1;
+    const small=[...miniatureRecords.values()].filter(r=>r.dimension===currentDimension&&ids.includes(r.id)).map(r=>({...r,distance:Math.hypot(r.x-position.x,r.y-position.y,r.z-position.z)})).filter(r=>r.distance<=radius*mini);
+    return [...small,...[...furnitureData].filter(([key,d])=>key.startsWith(currentDimension+'|')&&ids.includes(d.id)).map(([key,data])=>{
         const [x,y,z]=key.split('|')[1].split(',').map(Number);return {key,id:data.id,x,y,z,data,distance:Math.hypot(x-position.x,y-position.y,z-position.z)};
-    }).filter(r=>r.distance<=radius&&getBlock(r.x,r.y,r.z)===r.id).sort((a,b)=>a.distance-b.distance);
+    }).filter(r=>r.distance<=radius*mini&&getBlock(r.x,r.y,r.z)===r.id)].sort((a,b)=>a.distance-b.distance);
 }
-function homeChanged(record) {queueRoomBlockChange(record.x,record.y,record.z);}
+function homeChanged(record) {if(!record.micro)queueRoomBlockChange(record.x,record.y,record.z);}
 
 function openRemotePanel() {
     if(!hasInventoryItem(TV_REMOTE_ID)){showToast('No TV remote.');return;}
