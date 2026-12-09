@@ -51,6 +51,7 @@ function playWorldRecording(kind,{position=null,gain=.22,rate=1,duration=null,am
 }
 function blockSoundFamily(id){
     id=HIDDEN_BLOCKS[id]?.base||id;
+    if(typeof assistantBlockBase==='function')id=assistantBlockBase(id);
     if([1,5,25,42].includes(id)||LEAF_TYPES.has(id)||NATURE_PLANTS.has(id))return 'grass';
     if(id===2)return 'dirt';if([23,SANDSTONE,SNOW_LAYER_ID,154].includes(id))return 'sand';
     if([14,15,83,84,91,92,97,117,126,149].includes(id))return 'cloth';

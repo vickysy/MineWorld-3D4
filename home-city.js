@@ -158,10 +158,12 @@ function buildExtraFurniture(group,id,data) {
     if(CITY_LIFE_ITEMS[id])buildCityLifeModel(group,id,data);
     if(SURVEILLANCE_ITEMS[id])buildSurveillanceModel(group,id,data);
     if(CONNECTED_HOME_ITEMS[id])buildConnectedHome(group,id,data);
+    if(id===LASER_BLOCK_ID)buildLaserModel(group,data);
 }
 
 function openExtraFurniture(record,content,button) {
     const data=record.data;
+    if(record.id===LASER_BLOCK_ID)return openLaserPanel(record,content);
     if(record.id===128) {kickFootball(record);closeFurniturePanel();return;}
     if(KITCHEN_ITEMS[record.id])return openKitchenFurniture(record,content,button);
     if(record.id===TV_REMOTE_ID){remoteControls(content,button);return;}
@@ -414,7 +416,7 @@ function restoreHomeCity(data={}) {
 }
 
 function initHomeCity() {
-    Object.assign(COMMAND_ITEMS,{'床':14,'桌子':82,'桌':82,'沙发':83,'壁画':84,'马桶':85,'洗手池':86,'洗脸盆':86,'镜子':87,'柜子':88,'台灯':89,'灯':89,'盆栽':90,'摆件':90,'书籍':91,'书':91,'地毯':92,'大电视':93,'显示屏':94,'显示器':94,'主机':95,'安卓电脑':96,'枕头':97,'栏杆':98,'钛3':100,'太三':100,'钛7':101,'太七':101,'豹5':102,'豹五':102,'豹8':103,'豹八':103,'车子':100});
+    Object.assign(COMMAND_ITEMS,{'床':14,'床二':14,'桌子':82,'桌':82,'沙发':83,'壁画':84,'马桶':85,'洗手池':86,'洗脸盆':86,'镜子':87,'柜子':88,'台灯':89,'灯':89,'盆栽':90,'摆件':90,'书籍':91,'书':91,'地毯':92,'大电视':93,'显示屏':94,'显示器':94,'主机':95,'安卓电脑':96,'枕头':97,'栏杆':98,'钛3':100,'太三':100,'钛7':101,'太七':101,'豹5':102,'豹五':102,'豹8':103,'豹八':103,'车子':100});
     const hud=document.createElement('div');hud.id='car-hud';hud.hidden=true;hud.style.cssText='position:fixed;left:12px;bottom:165px;z-index:12;color:white;background:#202728;padding:10px;border-radius:4px';
     hud.innerHTML='<span id="car-speed">0 km/h</span> <button id="exit-car">Exit Car</button>';document.body.appendChild(hud);document.getElementById('exit-car').onclick=leaveCityCar;
     document.addEventListener('keyup',e=>{if(e.code==='Space')carBraking=false;});

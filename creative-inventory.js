@@ -54,7 +54,7 @@ function filterCatalog(){
     for(const panel of document.querySelectorAll('#inventory-ui > .slot-container')){
         let visible=0;
         for(const item of panel.querySelectorAll('.catalog-item')){
-            const match=!query||item.dataset.search.includes(query);item.hidden=!match;if(match)visible++;
+            const match=item.dataset.catalogHidden!=='true'&&(!query||item.dataset.search.includes(query));item.hidden=!match;if(match)visible++;
         }
         panel.style.display=(query?visible>0:panel.id==='tab-'+inventoryCategory)?'flex':'none';
         const recipes=panel.querySelector('.recipes');if(recipes)recipes.hidden=!!query;
@@ -96,6 +96,7 @@ function initCreativeInventory(){
         if(id===FISHING_ROD||id===STRING_ITEM)category='weapon';
         if(WEAPON_IDS.has(id))category='weapon';
         if(ADVENTURE_EGGS.has(id))category='mods';
+        if(id===LASER_BLOCK_ID)category='redstone';
         document.getElementById('tab-'+category).append(el);
         el.classList.add('catalog-item');el.dataset.item=id;el.dataset.search=(getBlockName(id)+' '+Object.keys(COMMAND_ITEMS).filter(k=>COMMAND_ITEMS[k]===id).join(' ')).toLowerCase();
         el.onclick=()=>chooseCatalogItem(id);el.draggable=true;el.ondragstart=e=>{chooseCatalogItem(id);e.dataTransfer.setData('text/plain',String(id));};
@@ -107,6 +108,7 @@ function initCreativeInventory(){
         document.getElementById('inv-'+(ICE_ID-12))
     );
     document.getElementById('tab-redstone').prepend(document.getElementById('inv-'+(STICKY_PISTON_ID-12)));
+    document.getElementById('inv-'+(STICKY_PISTON_ID-12)).after(document.getElementById('inv-'+(LASER_BLOCK_ID-12)));
     document.getElementById('tab-weapon').prepend(document.getElementById('inv-'+(FISHING_ROD-12)));
     filterCatalog();renderHotbar();
     document.addEventListener('wheel',e=>{if(controls.isLocked&&!photoMode){e.preventDefault();selectHotbarIndex((activeHotbarSlot+(e.deltaY>0?1:8))%9);}},{passive:false});

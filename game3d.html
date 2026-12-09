@@ -1,6 +1,4 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
+<!DOCTYPE html><html lang="en"><head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Daniel Game Minecraft</title>
@@ -103,7 +101,7 @@
     <div id="mech-status"></div>
     
     <div id="inventory-ui">
-        <h2>Inventory & Crafting</h2>
+        <h2>Inventory &amp; Crafting</h2>
         
         <!-- 合成区域 -->
         <div id="crafting-area" style="display: flex; justify-content: center; align-items: center; gap: 20px; margin-bottom: 15px; padding: 15px; background-color: rgba(255,255,255,0.1); border-radius: 8px; border: 2px solid #555;">
@@ -192,8 +190,8 @@
             <div class="mod-actions">
                 <button onclick="summonModPack('mobs')">Get Spawn Eggs</button>
                 <button onclick="summonModPack('mechs')">Get Mech Cores</button>
-                <button id="transform-btn" onclick="transformMech()" title="Transform (R)" disabled>Transform</button>
-                <button id="exit-mech-btn" onclick="exitMech()" title="Return to Player (X)" disabled>Return to Player</button>
+                <button id="transform-btn" onclick="transformMech()" title="Transform (R)" disabled="">Transform</button>
+                <button id="exit-mech-btn" onclick="exitMech()" title="Return to Player (X)" disabled="">Return to Player</button>
             </div>
         </div>
         <div id="tab-redstone" class="slot-container" style="display:none;">
@@ -283,10 +281,10 @@
                     <button class="play-mode mode-btn" data-mode="survival" aria-pressed="true" onclick="chooseGameMode('survival')"><img src="assets/ui/swords.svg" alt="">Survival</button>
                     <button class="play-mode mode-btn" data-mode="creative" aria-pressed="false" onclick="chooseGameMode('creative')"><img src="assets/ui/blocks.svg" alt="">Creative</button>
                 </div>
-                <select id="mode-select" hidden aria-label="Game mode"><option value="survival">Survival</option><option value="creative">Creative</option></select>
+                <select id="mode-select" hidden="" aria-label="Game mode"><option value="survival">Survival</option><option value="creative">Creative</option></select>
                 <div class="world-options">
                     <label for="difficulty-select">Difficulty</label>
-                    <select id="difficulty-select"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option><option value="peaceful">Peaceful</option></select>
+                    <select id="difficulty-select"><option value="easy">Easy</option><option value="normal" selected="">Normal</option><option value="hard">Hard</option><option value="peaceful">Peaceful</option></select>
                     <label for="terrain-select">World</label>
                     <select id="terrain-select" onchange="setTerrainChoice(this.value)"><option value="plains">Plains</option><option value="desert">Desert</option><option value="moon">Moon</option><option value="mountains">Mountains</option><option value="jungle">Jungle</option></select>
                 </div>
@@ -303,8 +301,8 @@
                 </div>
                 <button id="skin-menu-button" onclick="openSkinEditor()"><img src="assets/ui/shirt.svg" alt="">Your Skin</button>
                 <label class="view-setting" for="menu-view-fov">Field of View
-                    <input id="menu-view-fov" data-view-fov type="range" min="75" max="105" step="1" value="90" oninput="setViewFov(this.value)">
-                    <output data-view-fov-value for="menu-view-fov">90 deg</output>
+                    <input id="menu-view-fov" data-view-fov="" type="range" min="75" max="105" step="1" value="90" oninput="setViewFov(this.value)">
+                    <output data-view-fov-value="" for="menu-view-fov">90 deg</output>
                 </label>
             </section>
             <input type="file" id="load-file" accept=".json" onchange="loadSaveFile(event)" style="display:none">
@@ -323,7 +321,7 @@
             <div id="host-panel" style="background: rgba(255,255,255,0.1); padding: 16px; border-radius: 6px; margin-bottom: 18px; text-align: left;">
                 <p style="margin: 0 0 8px 0; font-size: 16px; color: #ccc;">My room code</p>
                 <div style="display: flex; gap: 8px; align-items: center;">
-                    <input type="text" id="room-code-display" readonly value="Click Create Room" style="flex: 1; padding: 12px; font-size: 20px; font-weight: bold; color: #FFEB3B; background: rgba(0,0,0,0.45); border: 2px solid #777; border-radius: 5px; user-select: all;">
+                    <input type="text" id="room-code-display" readonly="" value="Click Create Room" style="flex: 1; padding: 12px; font-size: 20px; font-weight: bold; color: #FFEB3B; background: rgba(0,0,0,0.45); border: 2px solid #777; border-radius: 5px; user-select: all;">
                     <button id="copy-room-btn" onclick="copyRoomCode()" style="padding: 12px 14px; cursor: pointer; background: #666; border: none; border-radius: 5px; color: white; font-weight: bold;">Copy</button>
                 </div>
                 <button id="create-room-btn" onclick="createRoom()" style="margin: 12px auto 0; padding: 15px; width: 100%; font-size: 20px; cursor: pointer; background-color: #4CAF50; border: none; border-radius: 5px; color: white; font-weight: bold; display: block; box-shadow: 0 4px 6px rgba(0,0,0,0.3);">Create Room</button>
@@ -338,7 +336,7 @@
             
             <p id="multiplayer-status" role="status" aria-live="polite" style="min-height: 24px; color: #ddd; font-size: 15px; margin: 12px 0;">No room created.</p>
             <button id="enter-room-btn" onclick="enterCreatedRoom()" style="margin: 10px auto 0; padding: 14px; width: 100%; font-size: 18px; cursor: pointer; background-color: #2196F3; border: none; border-radius: 5px; color: white; font-weight: bold; display: none;">Enter Room</button>
-            <button id="leave-room-btn" onclick="leaveMultiplayerRoom()" hidden style="margin: 10px auto 0; padding: 12px; width: 100%; color:white; background:#555; border:1px solid #888; border-radius:5px; cursor:pointer">Leave Room</button>
+            <button id="leave-room-btn" onclick="leaveMultiplayerRoom()" hidden="" style="margin: 10px auto 0; padding: 12px; width: 100%; color:white; background:#555; border:1px solid #888; border-radius:5px; cursor:pointer">Leave Room</button>
             <button onclick="hideMultiplayerMenu()" style="margin: 10px auto 0; padding: 12px; width: 100%; font-size: 18px; cursor: pointer; background-color: #f44336; border: none; border-radius: 5px; color: white; font-weight: bold; display: block;">Back</button>
         </div>
 
@@ -346,14 +344,14 @@
             <div style="position: absolute; top: 10px; right: 15px; font-size: 28px; cursor: pointer; color: #ff5555; font-weight: bold;" onclick="resumeGame()">✖</div>
             <h2 style="margin-top: 0;">Paused</h2>
             <label class="view-setting" for="pause-view-fov">Field of View
-                <input id="pause-view-fov" data-view-fov type="range" min="75" max="105" step="1" value="90" oninput="setViewFov(this.value)">
-                <output data-view-fov-value for="pause-view-fov">90 deg</output>
+                <input id="pause-view-fov" data-view-fov="" type="range" min="75" max="105" step="1" value="90" oninput="setViewFov(this.value)">
+                <output data-view-fov-value="" for="pause-view-fov">90 deg</output>
             </label>
             <label for="sound-volume" style="display:flex;align-items:center;gap:10px;margin:12px auto;width:90%;font-size:14px">Sound
                 <input id="sound-volume" type="range" min="0" max="1" step="0.05" value="0.7" oninput="setSoundVolume(this.value)" style="min-width:0;flex:1">
                 <output id="sound-volume-value" for="sound-volume" style="width:38px">70%</output>
             </label>
-            <button id="pause-room-btn" onclick="showMultiplayerMenu()" hidden style="padding:12px;width:90%;background:#356b46;color:white;border:1px solid #87b38c;border-radius:5px;cursor:pointer">Room</button>
+            <button id="pause-room-btn" onclick="showMultiplayerMenu()" hidden="" style="padding:12px;width:90%;background:#356b46;color:white;border:1px solid #87b38c;border-radius:5px;cursor:pointer">Room</button>
             <p style="margin-bottom: 30px; font-size: 16px;">Download and save this world?</p>
             <button onclick="downloadSave()" style="margin: 10px auto; padding: 12px; width: 90%; font-size: 18px; cursor: pointer; background-color: #FF9800; border: none; border-radius: 5px; color: white; font-weight: bold; display: block;">Download Save</button>
 	            <select id="pause-terrain-select" onchange="setTerrainChoice(this.value)" style="margin: 10px auto; padding: 12px; width: 90%; font-size: 18px; border-radius: 5px; border: 2px solid #4CAF50; background: #333; color: white; cursor: pointer; display: block;">
@@ -386,60 +384,71 @@
     <div id="toast-msg" style="display: none; position: absolute; top: 20%; left: 50%; transform: translateX(-50%); font-size: 24px; color: #FFFFFF; font-weight: bold; background-color: rgba(0,0,0,0.6); padding: 10px 20px; border-radius: 8px; text-shadow: 2px 2px 4px black; z-index: 100; transition: opacity 0.5s;"></div>
 
     <div id="world-loading" role="status" aria-live="polite" aria-busy="true">
-        <div class="loading-content"><div class="loading-blocks" aria-hidden="true"><i></i><i></i><i></i></div><h2>Loading</h2><p id="loading-stage">Preparing game</p><progress id="loading-progress" max="100" value="0"></progress><span id="loading-percent">0%</span><button id="loading-retry" hidden onclick="location.reload()">Try Again</button></div>
+        <div class="loading-content"><div class="loading-blocks" aria-hidden="true"><i></i><i></i><i></i></div><h2>Loading</h2><p id="loading-stage">Preparing game</p><progress id="loading-progress" max="100" value="0"></progress><span id="loading-percent">0%</span><p id="loading-error" hidden=""></p><button id="loading-retry" hidden="" onclick="location.reload()">Try Again</button><a id="loading-recovery" href="code-recovery.html" hidden="">Restore Previous Code</a></div>
     </div>
-    <div id="food-progress" hidden role="status"><span>Eating</span><progress max="1" value="0"></progress></div>
-    <link rel="stylesheet" href="start-menu.css?v=20261126-view">
-    <link rel="stylesheet" href="skin-editor.css?v=20261125-skins">
-    <script src="three-r128.min.js"></script>
-    <script src="three-pointer-lock-r128.js"></script>
-    <script src="three-reflector-r128.js"></script>
-    <link rel="stylesheet" href="inventory.css?v=20261125-forge">
-    <script src="world-expansion.js?v=20261206-play-blocks"></script>
-    <script src="home-city.js?v=20261206-play-blocks"></script>
-    <script src="kitchen-home.js?v=20261206-play-blocks"></script>
-    <script src="city-life.js?v=end-islands-1"></script>
-    <script src="surveillance.js?v=20261206-play-blocks"></script>
-    <script src="peerjs-1.5.5.min.js"></script>
-    <script src="multiplayer.js?v=20261206-play-blocks"></script>
-    <script src="thermal-world.js?v=20261124-adventure"></script>
-    <script src="launchers.js?v=20261206-play-blocks"></script>
-    <script src="construction.js?v=20261118-outdoors"></script>
-    <script src="redstone-machines.js?v=20261206-play-blocks"></script>
-    <script src="password-locks.js?v=20261206-play-blocks"></script>
-    <script src="cannons.js?v=20261206-play-blocks"></script>
-    <script src="rail-vehicles.js?v=20261020-connected"></script>
-    <script src="connected-home.js?v=20261206-play-blocks"></script>
-    <script src="wilderness.js?v=20261204-village-spawns"></script>
-    <script src="cave-networks.js?v=20261127-caves"></script>
-    <script src="ladders.js?v=20261127-thin"></script>
-    <script src="ecology.js?v=20261206-play-blocks"></script>
-    <script src="golden-food.js?v=20261127-hand"></script>
-    <script src="celestial-sky.js?v=20261126-sky"></script>
-    <script src="outdoors.js?v=20261123-snow"></script>
-    <script src="mining-cracks.js?v=20261123-cracks"></script>
-    <script src="treasure-world.js?v=20261206-play-blocks"></script>
-    <script src="creative-inventory.js?v=20261206-visible-blocks"></script>
-    <script src="world-audio-data.js?v=20261124-menu"></script>
-    <script src="world-audio.js?v=20261126-earth"></script>
-    <script src="voxel-style.js?v=20261206-play-blocks"></script>
-    <script src="play-blocks.js?v=20261206-play-blocks"></script>
-    <script src="miniature-world.js?v=20261206-play-blocks"></script>
-    <script src="player-skins.js?v=20261127-hand"></script>
-    <script src="skin-editor.js?v=20261125-skins"></script>
-    <script src="living-physics.js?v=20261126-encounters"></script>
-    <script src="encounter-rules.js?v=20261204-village-spawns"></script>
-    <script src="view-settings.js?v=20261126-view"></script>
-    <script src="adventure-items.js?v=20261127-hand"></script>
-    <script src="adventure-mobs.js?v=20261206-play-blocks"></script>
-    <script src="animal-leads.js?v=20261125-leads"></script>
-    <script src="wildlife-companions.js?v=20261126-wolves"></script>
-    <script src="desert-temple.js?v=20261124-polish"></script>
-    <script src="village-life.js?v=20261118-outdoors"></script>
-    <script src="terrain-horizon.js?v=end-islands-1"></script>
-    <script src="village-houses.js?v=20261104-ecology"></script>
-    <script src="survival-state.js?v=20261127-fall"></script>
-    <script src="start-menu.js?v=20261124-menu"></script>
+    <div id="food-progress" hidden="" role="status"><span>Eating</span><progress max="1" value="0"></progress></div>
+    <link rel="stylesheet" href="start-menu.css?v=b9c2bad4a7ee">
+    <link rel="stylesheet" href="skin-editor.css?v=c0b5ae3a05de">
+    <script src="startup-guard.js?v=8ced15ba7a78"></script>
+    <script src="three-r128.min.js?v=9274bbcec8d9"></script>
+    <script src="three-pointer-lock-r128.js?v=77931661dbb2"></script>
+    <script src="three-reflector-r128.js?v=a8db19d9af1a"></script>
+    <link rel="stylesheet" href="inventory.css?v=a1b6d71116c7">
+    <script src="world-expansion.js?v=a8f91b2da454"></script>
+    <script src="home-city.js?v=1d47249c929f"></script>
+    <script src="kitchen-home.js?v=7062b84a7d2e"></script>
+    <script src="city-life.js?v=d91cf669ee00"></script>
+    <script src="surveillance.js?v=9eb180f11082"></script>
+    <script src="peerjs-1.5.5.min.js?v=7604d8c31bec"></script>
+    <script src="multiplayer.js?v=57c7099aec78"></script>
+    <script src="thermal-world.js?v=8f4e75f15682"></script>
+    <script src="launchers.js?v=9904e7771498"></script>
+    <script src="construction.js?v=33a5f6c81443"></script>
+    <script src="redstone-machines.js?v=c96f3122a39f"></script>
+    <script src="password-locks.js?v=8c03e28f543d"></script>
+    <script src="cannons.js?v=0896320607d8"></script>
+    <script src="rail-vehicles.js?v=dae8856fffe2"></script>
+    <script src="connected-home.js?v=e9af1fcdcf08"></script>
+    <script src="wilderness.js?v=8606a35830da"></script>
+    <script src="cave-networks.js?v=481acf40a8c0"></script>
+    <script src="ladders.js?v=0edead533cf1"></script>
+    <script src="ecology.js?v=55989fd7d2ba"></script>
+    <script src="golden-food.js?v=5f0810cfd8e8"></script>
+    <script src="celestial-sky.js?v=cd12ee0b1203"></script>
+    <script src="outdoors.js?v=a1c799327629"></script>
+    <script src="mining-cracks.js?v=e4ca960cb1ae"></script>
+    <script src="treasure-world.js?v=e7834660ef80"></script>
+    <script src="creative-inventory.js?v=c2bd09f64cda"></script>
+    <script src="world-audio-data.js?v=9fb767aebfe1"></script>
+    <script src="world-audio.js?v=2358db3edfc0"></script>
+    <script src="voxel-style.js?v=46eacbe8f101"></script>
+    <script src="play-blocks.js?v=401db03fa78d"></script>
+    <script src="miniature-world.js?v=c76a32eb9891"></script>
+    <script src="player-skins.js?v=4f120c04238c"></script>
+    <script src="skin-editor.js?v=fcffa178c5a0"></script>
+    <script src="living-physics.js?v=d79e526e975d"></script>
+    <script src="encounter-rules.js?v=4657e9704ce0"></script>
+    <script src="view-settings.js?v=e47b87f70510"></script>
+    <script src="adventure-items.js?v=fafdfe2f345e"></script>
+    <script src="mod-armor.js?v=28595a9e527d"></script>
+    <script src="adventure-mobs.js?v=dbe6eb51184e"></script>
+    <script src="animal-leads.js?v=acac43f7239a"></script>
+    <script src="wildlife-companions.js?v=bc5e9a235571"></script>
+    <script src="desert-temple.js?v=3b5e1579027f"></script>
+    <script src="village-life.js?v=0e5726f7231f"></script>
+    <script src="terrain-horizon.js?v=34d4b16328b4"></script>
+    <script src="village-houses.js?v=ea9c33950502"></script>
+    <script src="survival-state.js?v=a673881902bf"></script>
+    <script src="start-menu.js?v=520697369e12"></script>
+    <script src="laser-blocks.js?v=f1a5a81d7957"></script>
+    <script src="mod-washbasin.js?v=0e3ac7995c3f"></script>
+    <script src="mod-laser-lethal.js?v=81c53711a83e"></script>
+    <script src="mod-laser-gun.js?v=6f507e8c6f35"></script>
+    <script src="agent-protocol.js?v=a6124bca7a63"></script>
+    <script src="agent-task.js?v=b29df34045f0"></script>
+    <script src="world-assistant.js?v=bfef2b4ef3f5"></script>
+    <script src="world-code-editor.js?v=e8e7caa22aa9"></script>
+    <script src="world-agent-tools.js?v=99f2b745056e"></script>
 
     <script>
         // --- 场景、相机、渲染器 ---
@@ -1595,6 +1604,7 @@
                 chunkMaxY: Array.from(chunkMaxY.entries()),
                 chunkScanYRanges: Array.from(chunkScanYRanges.entries()),
                 dayTime: dayTime,
+                assistant: saveWorldAssistant(),
                 oxygen: oxygen,
                 currentDimension: currentDimension,
                 playerScale: playerScale,
@@ -1703,6 +1713,7 @@
                     } else {
                         playerInventory = {};
                     }
+                    restoreWorldAssistant(data.assistant);
                     restoreHotbar(data.hotbar);
                     updateHotbarUI();
                     
@@ -2125,7 +2136,7 @@
                  55:67, 56:68, 57:69, 58:70, 59:71,
                  60:72, 61:73, 62:74, 63:75, 64:76, 65:77, 66:78, 67:79, [CHEST_ID-12]:CHEST_ID,[SPIKE_TRAP_ID-12]:SPIKE_TRAP_ID,
                  70:82, 71:83, 72:84, 73:85, 74:86, 75:87, 76:88, 77:89, 78:90, 79:91, 80:92,
-                 81:93, 82:94, 83:95, 84:96, 85:97, 86:98, 88:100, 89:101, 90:102, 91:103,
+                 81:93, 82:94, 83:95, 84:96, 85:97, 86:98, 88:100, 89:101, 90:102, 91:103,[LASER_BLOCK_ID-12]:LASER_BLOCK_ID,
                  ...Object.fromEntries(Object.keys({...KITCHEN_ITEMS,...CITY_LIFE_ITEMS,...HIDDEN_BLOCKS,...SURVEILLANCE_ITEMS,...THERMAL_ITEMS,...MACHINE_ITEMS,...CONNECTED_HOME_ITEMS,...NATURE_ITEMS,127:'Netherrack'}).map(id=>[Number(id)-12,Number(id)]))
              };
         }
@@ -4318,6 +4329,7 @@
         let isInventoryOpen = false;
 
         controls.addEventListener('lock', () => {
+            closeWorldAssistant(false);
             document.getElementById('start-menu').style.display = 'none';
             document.getElementById('pause-menu').style.display = 'none';
             blocker.style.display = 'none';
@@ -4330,7 +4342,7 @@
             cancelEating();
             if(worldLoading)return;
             if(photoMode)return;
-            if(document.getElementById('home-panel')?.hidden===false || document.getElementById('command-panel')?.hidden===false) return;
+            if(isWorldAssistantOpen()||document.getElementById('home-panel')?.hidden===false || document.getElementById('command-panel')?.hidden===false) return;
             if(isWildlifeCompanionDialogOpen())return;
             let ui1 = document.getElementById('autobuild-ui');
             let ui2 = document.getElementById('trade-ui');
@@ -4484,7 +4496,9 @@
         let localPlayerModel = null;
 
         document.addEventListener('keydown', (e) => {
+            if(isWorldAssistantOpen()){if(e.code==='Escape'){e.preventDefault();closeWorldAssistant();}return;}
             if (isTextEntryTarget(e.target)) return;
+            if(e.code==='KeyJ'&&!e.repeat&&isGameStarted){e.preventDefault();openWorldAssistant();return;}
             if(e.code==='KeyT'&&!e.repeat&&isGameStarted){e.preventDefault();setPhotoMode(!photoMode);return;}
             if(photoMode){if(e.code==='Escape')setPhotoMode(false);return;}
             if(e.code==='Slash' && isGameStarted) {e.preventDefault();openCommandPanel();return;}
@@ -4752,6 +4766,7 @@
                 for (const mesh of Object.values(meshes)) releaseChunkMesh(mesh);
             }
             chunkMeshes.clear();
+            restoreWorldAssistant();
             rebuildQueue.clear();
             heightCache.clear();
             worldMap.clear();
@@ -5860,6 +5875,7 @@
         function getMiningDuration(blockType, heldItem) {
             if (isCreativeMode()) return 0;
             blockType=HIDDEN_BLOCKS[blockType]?.base || blockType;
+            blockType=assistantBlockBase(blockType);
             if (blockType === 5 || blockType === 42) return 0.05;
             if (blockType === 6) return 0.35;
             if (blockType === 2 || blockType === 23) return 0.55;
@@ -6090,7 +6106,7 @@
         });
         document.addEventListener('mousedown', (e) => {
             if (!controls.isLocked) return;
-            if(document.getElementById('home-panel')?.hidden===false||document.getElementById('command-panel')?.hidden===false)return;
+            if(isWorldAssistantOpen()||document.getElementById('home-panel')?.hidden===false||document.getElementById('command-panel')?.hidden===false)return;
             e.preventDefault();
             if(worldLoading||eatingState)return;
             if(handleWildlifeCompanionClick(e))return;
@@ -7071,8 +7087,8 @@
 
             if (portalCooldown > 0) portalCooldown = Math.max(0, portalCooldown - delta);
 
-            // Daylight lasts exactly 10 minutes. Night lasts another 10 minutes if the player does not sleep.
-            if (!isSleeping) dayTime += delta * DAY_TIME_SPEED;
+            // The default cycle stays 20 minutes; only the sunset segment is adjustable.
+            if (!isSleeping) dayTime = advanceSkyTime(dayTime,delta);
             const sunHeight = Math.sin(dayTime);
             const isDay = sunHeight > 0;
             if (!previousIsDay && isDay) {
@@ -7295,6 +7311,7 @@
         initTreasureWorld();
         initVoxelStyle();
         initAdventureItems();
+        initArmor();
         initAnimalLeads();
         initWildlifeCompanions();
         initGoldenFood();
@@ -7302,12 +7319,15 @@
         initCelestialSky({scene,camera,dirLight});
         initSoundControls();
         initCreativeInventory();
+        initWorldAssistant();
         initMultiplayer();
         initModIcons();
         initSkinEditor();
         initViewSettings();
         initStartMenu();
         animate();
+        window.gameStartup?.complete();
     </script>
-</body>
-</html>
+
+
+</body></html>

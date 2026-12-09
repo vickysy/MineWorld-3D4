@@ -90,7 +90,8 @@ function restoreEcology(entries=[]){
     }
 }
 function plantSpace(id){return id===0||id===42||id===160||id===161||id===SNOW_LAYER_ID;}
-function plantSoil(id){return id===1||id===2||id===23;}
+function farmSoil(id){if(typeof assistantBlockBase==='function')id=assistantBlockBase(id);return id===1||id===2;}
+function plantSoil(id){return farmSoil(id)||id===23;}
 function growOrchardTree(x,y,z,cherry){
     const cells=new Map(),put=(a,b,c,id)=>cells.set(`${a},${b},${c}`,id);
     for(let dy=0;dy<4;dy++)put(x,y+dy,z,4);
@@ -221,8 +222,8 @@ function handleEcologyClick(e){
     if(isTinyMode()){showToast('Plant full-size seedlings at normal size.');return true;}
     const at=plantSpace(hit.type)||[188,189,190].includes(hit.type)?[hit.x,hit.y,hit.z]:hit.previous;
     if(!at||!plantSpace(getBlock(...at))||!plantSoil(getBlock(at[0],at[1]-1,at[2]))||currentDimension!=='overworld'){showToast('Plant on grass, dirt or sand.');return true;}
-    if(currentBlock===WHEAT_SEEDS&&![1,2].includes(getBlock(at[0],at[1]-1,at[2]))){showToast('Plant wheat in dirt or grass.');return true;}
-    if(currentBlock===RICE_SEEDS&&(![1,2].includes(getBlock(at[0],at[1]-1,at[2]))||!riceWaterNearby(...at))){showToast('Plant rice in soil beside water.');return true;}
+    if(currentBlock===WHEAT_SEEDS&&!farmSoil(getBlock(at[0],at[1]-1,at[2]))){showToast('Plant wheat in dirt or grass.');return true;}
+    if(currentBlock===RICE_SEEDS&&(!farmSoil(getBlock(at[0],at[1]-1,at[2]))||!riceWaterNearby(...at))){showToast('Plant rice in soil beside water.');return true;}
     if(consumeInventoryItem(currentBlock)){setBlock(...at,currentBlock===191?188:currentBlock===WHEAT_SEEDS?WHEAT_YOUNG:currentBlock===RICE_SEEDS?RICE_SHOOTS:currentBlock);updateInventoryCounts();playSound('place');}
     return true;
 }

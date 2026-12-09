@@ -31,7 +31,7 @@ body.menu-open #crosshair, body.menu-open #info-panel, body.menu-open #command-b
 #start-menu .menu-actions .load-save-button { background: #34473e; box-shadow: 0 4px 0 #1f2f26; font-size: 15px; }
 .menu-footer { display: flex; align-items: center; gap: 8px; margin-top: 27px; font-size: 12px; text-shadow: 0 1px 3px #172b22; }
 #world-loading { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; background: rgba(14,28,24,.91); color: white; }
-#world-loading[hidden], #food-progress[hidden], #loading-retry[hidden] { display: none; }
+#world-loading[hidden], #food-progress[hidden], #world-loading [hidden] { display: none; }
 .loading-content { text-align: center; width: min(330px,82%); }
 .loading-content h2 { font-size: 28px; margin: 25px 0 8px; }
 .loading-content p { color: #ccdacf; font-size: 14px; margin: 0 0 24px; }
@@ -42,6 +42,9 @@ body.menu-open #crosshair, body.menu-open #info-panel, body.menu-open #command-b
 .loading-blocks i:nth-child(2) { animation-delay: .15s; background: #dbe6e5; border-color: white; box-shadow: 0 4px 0 #80918c; }
 .loading-blocks i:nth-child(3) { animation-delay: .3s; background: #c68e85; border-color: #ebbbb0; box-shadow: 0 4px 0 #835a51; }
 #loading-retry { margin: 20px auto 0; padding: 12px 24px; background: #347d49; color: #fff; border: 1px solid #b9dcad; border-radius: 4px; cursor: pointer; }
+#world-loading[data-failed] .loading-blocks { display: none; }
+#loading-error { overflow-wrap: anywhere; }
+#loading-recovery { display: block; color: #c7e5ff; margin-top: 20px; }
 #food-progress { position: fixed; z-index: 8; bottom: 160px; left: 50%; transform: translateX(-50%); color: #fff; text-shadow: 0 1px 3px #000; text-align: center; pointer-events: none; font-size: 13px; }
 #food-progress progress { display: block; width: 100px; height: 5px; margin-top: 6px; accent-color: #eac38d; }
 @keyframes loading-hop { 0%,65%,100% { transform: translateY(0); } 30% { transform: translateY(-11px); } }

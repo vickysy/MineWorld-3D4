@@ -86,6 +86,7 @@ function renderStartPanorama(delta){
     renderer.render(p.world,p.view);
 }
 function setLoadingProgress(value,stage){
+    if(window.gameStartup?.failed)return;
     document.getElementById('loading-progress').value=value;
     document.getElementById('loading-percent').textContent=Math.round(value)+'%';
     document.getElementById('loading-stage').textContent=stage;
@@ -96,9 +97,9 @@ async function beginQuickPlay(){
     worldLoading=true;cancelEating();
     const overlay=document.getElementById('world-loading'),button=document.getElementById('start-game-button');
     overlay.hidden=false;overlay.setAttribute('aria-busy','true');button.disabled=true;setLoadingProgress(5,'Preparing world');
-    // Lock in the original click gesture, before yielding to terrain generation.
-    window.initAudio();controls.lock();
     try{
+        // Lock in the original click gesture, before yielding to terrain generation.
+        window.initAudio();controls.lock();
         await nextLoadingStep();
         window.startNewGame(true,terrainChoice,true);
         setLoadingProgress(15,'Finding safe ground');await nextLoadingStep();
@@ -113,12 +114,14 @@ async function beginQuickPlay(){
         if(!controls.isLocked){blocker.style.display='flex';document.getElementById('start-menu').style.display='none';document.getElementById('pause-menu').style.display='block';}
     }catch(error){
         console.error('World loading failed',error);isGameStarted=false;controls.unlock();
-        document.getElementById('loading-stage').textContent='Could not load the world';document.getElementById('loading-retry').hidden=false;
+        if(window.gameStartup)window.gameStartup.fail(error);
+        else{document.getElementById('loading-stage').textContent='Could not load the world';document.getElementById('loading-retry').hidden=false;}
         overlay.setAttribute('aria-busy','false');
     }finally{worldLoading=false;button.disabled=false;}
 }
 function initStartMenu(){
+    if(window.gameStartup?.failed)return;
     document.body.classList.add('menu-open');menuPanorama=buildMenuPanorama();renderStartPanorama(0);
     setGameModeChoice(gameMode);setLoadingProgress(100,'Ready');
-    setTimeout(()=>{document.getElementById('world-loading').hidden=true;document.getElementById('world-loading').setAttribute('aria-busy','false');},180);
+    setTimeout(()=>{if(window.gameStartup?.failed||worldLoading)return;document.getElementById('world-loading').hidden=true;document.getElementById('world-loading').setAttribute('aria-busy','false');},180);
 }

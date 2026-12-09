@@ -49,7 +49,8 @@ function placeMiniatureDevice(hit,item){
     if(id===PASSWORD_LOCK_ID&&!localLockIdentity){showToast('Waiting for player identity.');return false;}
     if(!hasInventoryItem(item)||!hit?.norm?.lengthSq()||currentDimension==='nether'&&id===24)return false;
     const cell=offsetMicroCell(hit,hit.norm.x,hit.norm.y,hit.norm.z),p=miniatureCenter(cell);
-    const yaw=Math.round(Math.atan2(camera.position.x-p.x,camera.position.z-p.z)/(Math.PI/2))*Math.PI/2;
+    let yaw=Math.round(Math.atan2(camera.position.x-p.x,camera.position.z-p.z)/(Math.PI/2))*Math.PI/2;
+    if(id===LASER_BLOCK_ID){if(hit.norm.y||!isSolidType(getMicroType(hit)))return false;yaw=Math.atan2(hit.norm.x,hit.norm.z);}
     const parts=kitchenParts(id).map(([x,y,z])=>offsetMicroCell(cell,Math.round(x*Math.cos(yaw)+z*Math.sin(yaw)),y,Math.round(-x*Math.sin(yaw)+z*Math.cos(yaw))));
     if([FRIDGE_ID,CHAIR_ID,88,112,SHOWER_ID,SHOWER_DOOR_ID].includes(id))parts.push(offsetMicroCell(cell,0,1,0));
     if(id===14)parts.push(offsetMicroCell(cell,1,0,0));
@@ -59,6 +60,7 @@ function placeMiniatureDevice(hit,item){
     if(!consumeInventoryItem(item))return false;
     miniatureWrite(cell,id);for(const c of parts)miniatureWrite(c,FURNITURE_PART_ID);
     const data={id,yaw,on:false,food:{},note:'',dir:[Math.round(Math.sin(yaw)),0,Math.round(Math.cos(yaw))],mode:'auto',amount:id===LAVA_ID?128:8};
+    if(id===LASER_BLOCK_ID)data.on=true;
     if(id===PASSWORD_LOCK_ID)data.owner=localLockIdentity?.id;
     if(id===SECURITY_CAMERA_ID){data.on=true;data.pitch=-12;ensureSecurityCameraNumber(data);}
     const r=miniatureRegister(cell,id,data,parts);syncMiniatureModel(r);
@@ -135,7 +137,7 @@ function useMiniatureRecord(r,e){
     if(r.id===12){openWorkbench({...r,microCell:r.cell});return true;}
     if(r.id===13){openFurnacePanel(r.cell);return true;}
     if(r.id===14){handleBedRightClick(r);return true;}
-    if(HOME_ITEMS[r.id]&&!isToolItem(currentBlock)&&(!HOME_ITEMS[currentBlock]||[SHOWER_ID,SHOWER_DOOR_ID,86,85,105,106].includes(r.id))){
+    if(HOME_ITEMS[r.id]&&!isToolItem(currentBlock)&&(!HOME_ITEMS[currentBlock]||[SHOWER_ID,SHOWER_DOOR_ID,86,85,105,106,LASER_BLOCK_ID].includes(r.id))){
         if(r.id===SHOWER_ID){r.data.on=!r.data.on;playSound('click');}
         else if([CHAIR_ID,83,126,XL_SOFA_ID].includes(r.id))sitInChair(r);
         else if([KEYBOARD_ID,MOUSE_ID].includes(r.id)){const computer=nearbyHome([COMPUTER_ID,94,96],r,4)[0];if(computer)openFurniturePanel(computer);}

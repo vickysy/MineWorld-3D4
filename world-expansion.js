@@ -254,6 +254,7 @@ function saveWorldExpansion() {
 }
 
 function clearExpansionWorld() {
+    clearLaserBeams();
     clearMiniatures();
     clearWildlifeCompanions();
     clearAnimalLeadVisuals();
@@ -265,7 +266,7 @@ function clearExpansionWorld() {
     restoreConstruction();
     clearThermalWorld();
     clearHomeCity();
-    closeFurniturePanel(false);closeCommandPanel(false);seatedAt=null;
+    closeFurniturePanel(false);closeCommandPanel(false);if(typeof closeWorldAssistant==='function')closeWorldAssistant(false);seatedAt=null;
     for(const mob of endermen) disposeModModel(mob.mesh);endermen=[];
     for(const mesh of furnitureMeshes.values()) disposeModModel(mesh);furnitureMeshes.clear();
     for(const map of [waterAmounts,activePortals,dimensionWorlds,furnitureData]) map.clear();
@@ -592,11 +593,13 @@ function expansionRay(includeWater=false) {
     return traceVoxelRay(camera.position,camera.getWorldDirection(new THREE.Vector3()),7,id=>id!==25&&(includeWater||id!==24));
 }
 
-function placeFurniture(id,x,y,z) {
+function placeFurniture(id,x,y,z,face=null) {
     if(!HOME_ITEMS[id] || ![0,42].includes(getBlock(x,y,z))) return false;
     if(id===CHEST_ID&&!canPlaceChest(x,y,z))return false;
     const height=[FRIDGE_ID,CHAIR_ID,88,112,SHOWER_ID,SHOWER_DOOR_ID].includes(id)?2:1;
     let yaw=Math.round(Math.atan2(camera.position.x-x,camera.position.z-z)/(Math.PI/2))*(Math.PI/2);
+    let laserMount='wall';
+    if(id===LASER_BLOCK_ID){const facing=laserMountFacing(x,y,z,face);if(facing===null){showToast('Place the laser on a solid wall or on the ground.');return false;}yaw=facing.yaw;laserMount=facing.mount;}
     if([83,126,XL_SOFA_ID].includes(id)) for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]]) {
         const neighbor=furnitureRecord(x+dx,y,z+dz);
         if(neighbor && [83,126,XL_SOFA_ID].includes(neighbor.id)) {yaw=neighbor.data.yaw||0;break;}
@@ -619,6 +622,7 @@ function placeFurniture(id,x,y,z) {
     const key=`${currentDimension}|${x},${y},${z}`,dirty=new Set();
     setBlockNoRebuild(x,y,z,id,dirty);if(height===2) setBlockNoRebuild(x,y+1,z,FRIDGE_TOP_ID,dirty);
     furnitureData.set(key,{id,yaw,parts,food:{},on:false,note:''});
+    if(id===LASER_BLOCK_ID){furnitureData.get(key).on=true;furnitureData.get(key).mount=laserMount;}
     if(id===SECURITY_CAMERA_ID) {
         const data=furnitureData.get(key);data.on=true;data.pitch=-12;
         showToast(`Camera ${ensureSecurityCameraNumber(data)} placed.`);
@@ -666,7 +670,7 @@ function handleExpansionClick(e) {
     if(record?.id===SHOWER_ID&&!e.shiftKey&&!isToolItem(currentBlock)){
         record.data.on=!record.data.on;homeChanged(record);playSound('click');return true;
     }
-    const usableHome=record && ([COMPUTER_ID,94,96,SECURITY_CAMERA_ID,SURVEILLANCE_TABLET_ID,NUCLEAR_LAUNCHER_ID,85,86,89,91,104,105,106,SHOWER_ID,SHOWER_DOOR_ID,BOOKSHELF_ID].includes(record.id)||KITCHEN_FOOD[record.id]||record.id===119&&record.data.foodItem);
+    const usableHome=record && ([COMPUTER_ID,94,96,SECURITY_CAMERA_ID,SURVEILLANCE_TABLET_ID,NUCLEAR_LAUNCHER_ID,85,86,89,91,104,105,106,SHOWER_ID,SHOWER_DOOR_ID,BOOKSHELF_ID,LASER_BLOCK_ID].includes(record.id)||KITCHEN_FOOD[record.id]||record.id===119&&record.data.foodItem);
     const joiningGlass=[112,SHOWER_DOOR_ID].includes(currentBlock);
     if(record && !e.shiftKey && !isToolItem(currentBlock) && (!HOME_ITEMS[currentBlock] || usableHome&&!joiningGlass)) {
         if([CHAIR_ID,83,126,XL_SOFA_ID].includes(record.id)) sitInChair(record);
@@ -683,7 +687,7 @@ function handleExpansionClick(e) {
     if(HOME_ITEMS[currentBlock]) {
         if(isTinyMode()) {showToast('Return to normal size to place full-size furniture.');return true;}
         const cell=hit.type===42?[hit.x,hit.y,hit.z]:hit.previous;
-        if(cell) placeFurniture(currentBlock,...cell);return true;
+        if(cell) placeFurniture(currentBlock,...cell,hit.norm);return true;
     }
     return false;
 }
@@ -708,6 +712,7 @@ function initWorldExpansion() {
         {ing:{36:2,6:1,28:1,38:1},out:75,count:1},{ing:{6:3,36:2,28:1},out:76,count:1},
         {ing:{36:3,6:2,28:2},out:77,count:1},{ing:{36:1,28:2},out:78,count:1},{ing:{4:3,36:2},out:79,count:1}];
     homeRecipes.push(...extraHomeRecipes(),...connectedHomeRecipes());recipes.push(...homeRecipes);
+    recipes.push({ing:{[IRON_INGOT]:2,6:1,28:1},out:LASER_BLOCK_ID,count:1});
     const style=document.createElement('style');style.textContent=`
         #inventory-tabs{flex-wrap:wrap} #tab-home .slot{width:108px;height:100px;flex-direction:column;gap:4px;box-sizing:border-box}
         #tab-build .hidden-block-slot{width:100px;height:104px;box-sizing:border-box;flex-direction:column;gap:4px;padding:5px;font-size:13px;color:white}
@@ -731,7 +736,7 @@ function initWorldExpansion() {
     const iconRenderer=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});iconRenderer.setSize(128,128);
     const iconScene=new THREE.Scene();iconScene.add(new THREE.AmbientLight(0xffffff,0.9));const light=new THREE.DirectionalLight(0xffffff,0.8);light.position.set(2,4,5);iconScene.add(light);
     const iconCamera=new THREE.PerspectiveCamera(35,1,0.01,10);iconCamera.position.set(1.9,1.7,3.1);iconCamera.lookAt(0,0.2,0);
-    for(const [idText,name] of Object.entries({...HOME_ITEMS,...Object.fromEntries(Object.entries(CAR_ITEMS).map(([id,key])=>[id,CAR_MODELS[key].name])),14:'Bed',[ENDER_EGG_ID]:'Enderman Egg'})) {
+    for(const [idText,name] of Object.entries({...HOME_ITEMS,...Object.fromEntries(Object.entries(CAR_ITEMS).map(([id,key])=>[id,CAR_MODELS[key].name])),14:'床二',[ENDER_EGG_ID]:'Enderman Egg'})) {
         const id=Number(idText),slot=document.createElement('button');slot.className='slot';slot.id=id===14?'home-bed':`inv-${id-12}`;slot.onclick=()=>selectSlot(id===14?10:id-12);
         const model=CAR_ITEMS[id]?createCityCar(undefined,CAR_ITEMS[id]):id===ENDER_EGG_ID?createEndermanModel():createFurnitureModel(id,{on:true});if(id===ENDER_EGG_ID){model.scale.setScalar(0.6);model.position.y=-0.3;}
         if(CAR_ITEMS[id]){model.scale.setScalar(0.52);model.position.y=-0.2;}
@@ -775,7 +780,7 @@ function updateWorldExpansion(delta) {
     if(!expansionReady || !isGameStarted) return;
     updateMiniatureWorld(delta);
     updateThermalWorld(delta);
-    updateEndermen(delta);tickCommandJob();updateHomeCity(delta);
+    updateEndermen(delta);tickCommandJob();if(typeof updateWorldAssistant==='function')updateWorldAssistant();updateHomeCity(delta);
     matWater.map.offset.x=(matWater.map.offset.x+delta*0.025)%1;
     matWater.map.offset.y=(matWater.map.offset.y+delta*0.018)%1;
     materials[NETHER_PORTAL_ID].opacity=0.5+Math.sin(performance.now()*0.003)*0.13;
@@ -790,6 +795,7 @@ function updateWorldExpansion(delta) {
     const elapsed=Math.min(0.5,furnitureTick);furnitureTick=0;
     syncFurnitureMeshes();
     updateConnectedPower();
+    updateLaserBeams(elapsed);
     for(const [key,model] of furnitureMeshes) {
         const data=furnitureData.get(key)||{};
         if(model.userData.door) model.userData.door.rotation.y=data.open?-Math.PI*0.55:0;
@@ -925,6 +931,7 @@ function parseWorldCommand(text) {
 function openCommandPanel() {
     if(!isGameStarted) return;
     if(!standFromChair() || !leaveCityCar())return;
+    if(typeof closeWorldAssistant==='function')closeWorldAssistant(false);
     closeFurniturePanel(false);document.getElementById('command-panel').hidden=false;
     if(controls.isLocked) controls.unlock();blocker.style.display='none';
     document.getElementById('world-command').focus();
@@ -932,7 +939,7 @@ function openCommandPanel() {
 
 function closeCommandPanel(resume=true) {
     const panel=document.getElementById('command-panel');if(panel) panel.hidden=true;
-    if(resume&&isGameStarted) controls.lock();
+    if(resume&&isGameStarted&&(typeof isWorldAssistantOpen!=='function'||!isWorldAssistantOpen())) controls.lock();
 }
 
 function showCommandStatus(message) {document.getElementById('command-result').textContent=message;}

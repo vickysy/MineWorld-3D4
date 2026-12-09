@@ -1,3 +1,8 @@
+Assistant toolbar icons: Lucide (plus, undo-2, settings, x, square, arrow-up).
+Source: https://github.com/lucide-icons/lucide
+License: ISC, with MIT for Feather-derived icons. Complete notices are in
+assets/assistant-icons/LICENSE. The SVG files are unmodified upstream icons.
+
 Zombie voice recordings: "Zombie Moans 01 - By EmoPreben" by EmoPreben.
 Source: https://opengameart.org/content/zombie-moans-01-by-emopreben
 License: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
