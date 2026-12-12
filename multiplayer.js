@@ -72,7 +72,9 @@ async function copyRoomCode() {
 
 function leaveMultiplayerRoom(message='Left room.') {
     closeChestTransfer();
-    const r=multiplayerRoom;multiplayerRoom=null;
+    const r=multiplayerRoom;
+    r?.voice?.dispose();
+    multiplayerRoom=null;
     if(r){for(const timer of r.timers)clearTimeout(timer);r.peer?.destroy();}
     for(const p of Object.values(remotePlayers))disposeModModel(p);remotePlayers={};
     setRoomCode('');setMultiplayerStatus(message);updateRoomButtons();
@@ -102,6 +104,7 @@ function newRoomSession(role,code) {
     }
     const r={role,code,phase:'connecting',entered:false,worldReady:false,peer:null,connections:new Map(),
         timers:new Set(),dirty:new Map(),positions:new Map(),skins:new Map(),applying:false,seq:0,nextTick:0,transfer:null};
+    r.voice=new RoomVoice(r);
     multiplayerRoom=r;updateRoomButtons();
     r.deadline=roomTimer(r,()=>roomFailure(r,'Connection timed out. Check your network and try again.'));
     return r;
@@ -140,7 +143,7 @@ function createRoom() {
         setRoomCode(code.match(/.{4}/g).join('-'));setMultiplayerStatus('Room ready.');updateRoomButtons();
     });
     r.peer?.on('connection',conn=>{
-        if(multiplayerRoom!==r||conn.metadata?.protocol!==ROOM_PROTOCOL||r.connections.size>=7){conn.close();return;}
+        if(multiplayerRoom!==r||conn.metadata?.protocol!==ROOM_PROTOCOL||r.connections.has(conn.peer)||r.connections.size>=7){conn.close();return;}
         const entry=attachRoomConnection(r,conn);
         conn.on('open',()=>{
             if(multiplayerRoom!==r)return;
@@ -169,7 +172,7 @@ function enterCreatedRoom() {
     if(!r||!['ready','playing'].includes(r.phase)){setMultiplayerStatus('Wait for the room connection to finish.');return;}
     window.startNewGame(false);r.entered=r.worldReady=true;r.phase='playing';
     document.getElementById('multiplayer-menu').style.display='none';
-    updateRoomCodeFloat();updateRoomButtons();
+    updateRoomCodeFloat();updateRoomButtons();r.voice.render();
     if(r.role==='host')for(const entry of r.connections.values())if(entry.conn.open&&!entry.sending&&!entry.ready)sendRoomSnapshot(r,entry);
 }
 
@@ -186,7 +189,11 @@ function attachRoomConnection(r,conn) {
         if(identity&&multiplayerRoom===r)sendRoomPacket(conn,{type:'lock-auth',token:identity.token});
     });
     conn.on('data',packet=>{
-        if(multiplayerRoom!==r||!packet||typeof packet!=='object')return;
+        if(multiplayerRoom!==r||r.connections.get(conn.peer)!==entry||!packet||typeof packet!=='object')return;
+        if(packet.type==='voice'){
+            if(r.worldReady&&(r.role==='guest'||entry.ready))r.voice.receive(entry,packet);
+            return;
+        }
         try {
             if(r.role==='host')receiveRoomGuest(r,entry,packet);
             else receiveRoomHost(r,entry,packet);
@@ -195,7 +202,10 @@ function attachRoomConnection(r,conn) {
     conn.on('error',error=>{console.warn('Room data connection error:',error);if(r.role==='guest')roomFailure(r,'Could not connect to the host. Check the code and your network.');else conn.close();});
     conn.on('close',()=>{
         if(multiplayerRoom!==r)return;
-        r.connections.delete(conn.peer);r.positions.delete(conn.peer);r.skins.delete(conn.peer);r.skinTransfers?.delete(conn.peer);
+        if(r.connections.get(conn.peer)!==entry)return;
+        r.connections.delete(conn.peer);
+        if(r.role==='host'&&entry.voiceId)r.voice.publish();
+        r.positions.delete(conn.peer);r.skins.delete(conn.peer);r.skinTransfers?.delete(conn.peer);
         disposeModModel(remotePlayers[conn.peer]);delete remotePlayers[conn.peer];
         if(r.role==='guest')roomFailure(r,'Host disconnected. Your current world is still available in single player.');
         else {for(const e of r.connections.values())if(e.ready)sendRoomPacket(e.conn,{type:'leave',id:conn.peer});showToast('A player left.');}
@@ -281,6 +291,7 @@ function receiveRoomGuest(r,entry,p) {
         for(const [id,pos] of r.positions)sendRoomPacket(entry.conn,{type:'pos',id,...pos});
         sendLocalRoomSkin(r,entry);
         for(const [id,pixels] of r.skins)sendSkinPackets(entry.conn,id,pixels);
+        r.voice.publish();
         showToast('A player joined.');return;
     }
     if(!entry.ready||!r.worldReady)return;
@@ -448,7 +459,13 @@ function updateMultiplayer(now=performance.now()) {
 
 function initMultiplayer() {
     setMultiplayerMode('host');setRoomCode('');
-    window.addEventListener('beforeunload',()=>multiplayerRoom?.peer?.destroy());
+    document.getElementById('voice-toggle').onclick=()=>multiplayerRoom?.voice.toggle();
+    document.getElementById('voice-play').onclick=()=>multiplayerRoom?.voice.resume();
+    window.addEventListener('pagehide',()=>multiplayerRoom?.voice.stop());
+    window.addEventListener('beforeunload',()=>{
+        multiplayerRoom?.voice.stop();
+        multiplayerRoom?.peer?.destroy();
+    });
 }
 
 function validRoomThermal(p) {

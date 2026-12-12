@@ -105,23 +105,21 @@ function initCelestialSky({scene: world, camera: view, dirLight: light = null}) 
 
     const plane = new THREE.PlaneGeometry(1, 1);
     function body(name, angularSize) {
-        const size = 256, half = size / 2;
+        const square = name === 'sun', size = square ? 16 : 256, half = size / 2;
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = size;
         const ctx = canvas.getContext('2d');
-        // Antialiased radial gradients replace the old blocky 16px sprite.
         const radial = (radius, stops) => {
             const gradient = ctx.createRadialGradient(half, half, 0, half, half, radius);
             for (const [offset, color] of stops) gradient.addColorStop(offset, color);
             return gradient;
         };
-        if (name === 'sun') {
-            ctx.fillStyle = radial(half * 0.995, [[0, 'rgba(255,240,205,0.90)'], [0.26, 'rgba(255,226,164,0.80)'], [0.36, 'rgba(255,196,112,0.22)'], [0.62, 'rgba(255,168,84,0.07)'], [1, 'rgba(255,150,60,0)']]);
-            ctx.fillRect(0, 0, size, size);
-            ctx.beginPath();
-            ctx.arc(half, half, half * 0.26, 0, Math.PI * 2);
-            ctx.fillStyle = radial(half * 0.26, [[0, '#fffdf2'], [0.55, '#fff3c6'], [0.86, '#ffdc8f'], [1, '#ffc86c']]);
-            ctx.fill();
+        if (square) {
+            // Concentric pixel squares keep the warm edge and glow square at sunset.
+            for (const [radius, color] of [[7,'#ffb34d0c'],[5,'#ffc55b19'],[4,'#ffda7940'],[3,'#ffe296'],[2,'#fffbe3']]) {
+                ctx.fillStyle = color;
+                ctx.fillRect(half - radius, half - radius, 2 * radius, 2 * radius);
+            }
         } else {
             ctx.fillStyle = radial(half * 0.995, [[0, 'rgba(208,222,244,0.30)'], [0.24, 'rgba(196,212,238,0.24)'], [0.36, 'rgba(180,200,232,0.08)'], [1, 'rgba(170,190,225,0)']]);
             ctx.fillRect(0, 0, size, size);
@@ -145,10 +143,10 @@ function initCelestialSky({scene: world, camera: view, dirLight: light = null}) 
             ctx.restore();
         }
         const texture = new THREE.CanvasTexture(canvas);
-        texture.magFilter = THREE.LinearFilter;
-        texture.minFilter = THREE.LinearMipmapLinearFilter;
-        texture.generateMipmaps = true;
-        texture.anisotropy = 4;
+        texture.magFilter = square ? THREE.NearestFilter : THREE.LinearFilter;
+        texture.minFilter = square ? THREE.NearestFilter : THREE.LinearMipmapLinearFilter;
+        texture.generateMipmaps = !square;
+        texture.anisotropy = square ? 1 : 4;
         const eyeY = {value: 0};
         const material = new THREE.MeshBasicMaterial({
             map: texture, transparent: true, alphaTest: 0.01,
@@ -191,8 +189,7 @@ function initCelestialSky({scene: world, camera: view, dirLight: light = null}) 
         group.add(mesh);
         return mesh;
     }
-    // Larger planes because most of each texture is now soft glow around a smaller disc.
-    s.sun = body('sun', 0.20);
+    s.sun = body('sun', 0.16);
     s.moon = body('moon', 0.18);
     world.add(group);
     celestialSky = s;
